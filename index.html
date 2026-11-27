@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Coronados de gloria · Penales VR v18</title>
+  <title>Coronados de gloria · Penales VR v19</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
 
@@ -527,7 +527,7 @@
                                : 'Pausa\nP o el botón Pausa para seguir  ·  Esc para terminar', '#ffdf00');
         const mano = this.opts.hand === 'left' ? 'izquierda' : 'derecha';
         this.showTip(this.inVR ? `Atajar: manos a la pelota  ·  Patear: gatillo frena la barra y apuntás con la mano ${mano}  ·  A/X: recentrarte`
-                               : 'Atajar: mouse  ·  Patear: espacio o click frena la barra y apuntás con el mouse  ·  Clic derecho: mirar', 1e9);
+                               : 'Atajar: A/D y mouse  ·  Patear: espacio o click frena la barra y apuntás con el mouse  ·  Clic derecho: mirar', 1e9);
       } else { this.restoreTop(); this.hideTip(); }
     },
 
@@ -1467,7 +1467,7 @@
     record(team, ok) { if (!this.practice) this[team].push(ok); },
 
     keeperTip() {
-      if (!this.inVR) return 'Mouse ← →: moverte de palo a palo   ·   Mouse ↑ ↓: subir o bajar los guantes';
+      if (!this.inVR) return 'A/D o flechas: moverte de palo a palo   ·   Mouse: mover los guantes';
       return this.stance === 'sit'
         ? 'Estirá los brazos hacia donde va la pelota: los guantes llegan a los palos'
         : 'Da un paso al costado para moverte y poné las manos donde va la pelota';
@@ -1833,26 +1833,33 @@
         return;
       }
 
-      // ---- PC (v10): el mouse maneja todo ----
-      // izquierda/derecha = arquero de palo a palo; arriba/abajo = altura de los guantes. A/D suman una ayudita.
+      // ---- PC (v19: vuelve el control de la version 9) ----
+      // A/D o flechas = mover al arquero de costado; mouse = mover los guantes (se pueden usar a la vez)
       const dir = ((this.keys.KeyD || this.keys.ArrowRight) ? 1 : 0) - ((this.keys.KeyA || this.keys.ArrowLeft) ? 1 : 0);
-      this.kbOffset = clamp((this.kbOffset || 0) + dir * CONFIG.MOVE_SPEED * dt, -1.5, 1.5);
-      const want = clamp(this.mouse.x * CONFIG.PC_RANGE * 1.05 + this.kbOffset, -CONFIG.PC_RANGE, CONFIG.PC_RANGE);
-      // si el mouse esta del lado contrario a la ayuda del teclado, la ayuda se va reabsorbiendo
-      this.kbOffset = want - clamp(this.mouse.x * CONFIG.PC_RANGE * 1.05, -CONFIG.PC_RANGE, CONFIG.PC_RANGE);
-      this.keeperX = want;
+      this.keeperX = clamp(this.keeperX + dir * CONFIG.MOVE_SPEED * dt, -3.3, 3.3);
       this.keeper.object3D.position.x = this.keeperX;
-      if (this.view === 'fp') this.rig.object3D.position.x = this.keeperX;
 
-      const gy = clamp(1.25 + this.mouse.y * 1.3, 0.15, 2.5);
-      const gz = this.view === 'fp' ? -CONFIG.FP_GLOVE_DIST : -0.2;
-      this.gloveTarget.set(0, gy, 0);                 // sin retraso
-      this.deskL.object3D.position.set(-CONFIG.GLOVE_GAP, gy, gz);
-      this.deskR.object3D.position.set(CONFIG.GLOVE_GAP, gy, gz);
-      // el cuerpo se inclina segun hacia donde va
-      this.lastKX = this.lastKX === undefined ? this.keeperX : this.lastKX;
-      const v = (this.keeperX - this.lastKX) / Math.max(dt, 0.001); this.lastKX = this.keeperX;
-      this.body.object3D.rotation.z = clamp(-v * 0.05, -0.6, 0.6);
+      let gx, gy, gz, speed;
+      if (this.view === 'fp') {
+        this.rig.object3D.position.x = this.keeperX;
+        this.ndc.set(this.mouse.x, this.mouse.y);
+        this.raycaster.setFromCamera(this.ndc, this.el.camera);
+        this.plane.constant = -(CONFIG.KEEPER_Z - CONFIG.FP_GLOVE_DIST);
+        if (this.raycaster.ray.intersectPlane(this.plane, this.tmp)) { gx = this.tmp.x - this.keeperX; gy = this.tmp.y; }
+        else { gx = 0; gy = 1.2; }
+        gz = -CONFIG.FP_GLOVE_DIST; speed = 35;
+      } else {
+        gx = this.mouse.x * 1.5;
+        gy = 1.25 + this.mouse.y * 1.15;
+        gz = -0.2; speed = 20;
+      }
+      gx = clamp(gx, -1.6, 1.6);
+      gy = clamp(gy, 0.15, 2.5);
+      this.gloveTarget.x += (gx - this.gloveTarget.x) * Math.min(1, dt * speed);
+      this.gloveTarget.y += (gy - this.gloveTarget.y) * Math.min(1, dt * speed);
+      this.deskL.object3D.position.set(this.gloveTarget.x - CONFIG.GLOVE_GAP, this.gloveTarget.y, gz);
+      this.deskR.object3D.position.set(this.gloveTarget.x + CONFIG.GLOVE_GAP, this.gloveTarget.y, gz);
+      this.body.object3D.rotation.z = clamp(-this.gloveTarget.x * 0.45, -0.8, 0.8);
     },
 
     /* =========================================================
@@ -2104,7 +2111,7 @@
       <div>
       <ul>
         <li><b>La tanda:</b> 5 penales por equipo; si siguen empatados, muerte súbita. Elegís si empezás atajando o pateando.</li>
-        <li><b>Atajar:</b> en la compu, el <b>mouse</b> mueve al arquero (izquierda/derecha) y sube o baja los guantes (arriba/abajo). Con el casco, poné las manos donde va la pelota.</li>
+        <li><b>Atajar:</b> en la compu, <b>A/D o las flechas</b> mueven al arquero de costado y el <b>mouse</b> mueve los guantes (se pueden usar a la vez). Con el casco, poné las manos donde va la pelota.</li>
         <li><b>Patear:</b> frená la <b>barra de potencia</b> (espacio, click o gatillo) y después <b>apuntá</b> con el mouse o la mano: la pelota sale hacia donde apuntás.</li>
         <li><b>Pausa y terminar:</b> <b>P</b> / <b>Esc</b> en la compu. Con el casco, tocá <b>B o Y</b> para pausar y mantenelo para terminar; <b>A o X</b> recentra.</li>
       </ul>
