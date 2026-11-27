@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Coronados de gloria · Penales VR v18</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    #overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(4, 8, 26, 0.6); z-index: 10;
+    }
+    #card {
+      background: #10203a; color: #fff; padding: 28px 36px; border-radius: 14px;
+      max-width: 980px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.5);
+      max-height: 92vh; overflow-y: auto;   /* v11: en pantallas bajas se puede scrollear */
+      border-top: 6px solid #75aadb;
+    }
+    #card h1 { margin: 0 0 6px; font-size: 26px; }
+    #card h1 span.arg { color: #75aadb; }
+    #card h1 span.bra { color: #ffdf00; }
+    #result { font-size: 20px; font-weight: bold; margin: 10px 0; min-height: 0; }
+    #card ul { text-align: left; font-size: 14px; line-height: 1.6; padding-left: 18px; }
+    #startBtn {
+      margin-top: 10px; font-size: 18px; padding: 10px 28px; border: 0; border-radius: 8px;
+      background: #75aadb; color: #10203a; font-weight: bold; cursor: pointer;
+    }
+    #startBtn:hover { background: #9cc6ec; }
+    /* v8: boton para entrar en VR abajo a la izquierda (el marcador va abajo a la derecha) */
+    .a-enter-vr { right: auto !important; left: 20px !important; }
+    .a-enter-ar { display: none !important; }
+    body.sin-casco .a-enter-vr { display: none !important; }
+    /* v17: si se abre en un casco, la pantalla plana muestra solo "Entrar a la cancha" */
+    #vrCard { display: none; background: #10203a; color: #fff; padding: 36px 44px; border-radius: 14px; text-align: center;
+      box-shadow: 0 10px 40px rgba(0,0,0,.5); border-top: 6px solid #75aadb; max-width: 640px; }
+    #vrCard span.arg { color: #75aadb; } #vrCard span.bra { color: #ffdf00; }
+    body.con-casco #card { display: none; }
+    body.con-casco #vrCard { display: block; }
+    body.con-casco .a-enter-vr { display: none !important; }
+    body.con-casco.pantalla #card { display: block; }
+    body.con-casco.pantalla #vrCard { display: none; }
+    body.con-casco.pantalla .a-enter-vr { display: block !important; }
+    #enterBtn { margin-top: 18px; font-size: 26px; padding: 16px 40px; border: 0; border-radius: 12px;
+      background: #75aadb; color: #10203a; font-weight: 900; cursor: pointer; }
+    #enterBtn:hover { background: #9cc6ec; }
+    #screenLink { display: inline-block; margin-top: 18px; color: #9cc6ec; font-size: 14px; cursor: pointer; text-decoration: underline; }
+
+    /* v9: HUD de la compu en HTML (siempre nitido). Marcador arriba y mensajes debajo, apilados: nunca se tapan */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; font-family: system-ui, Arial, sans-serif; }
+    #topStack { position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .panel { background: rgba(6, 12, 30, 0.9); border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.45); color: #fff; }
+    #sb { padding: 8px 26px 10px; min-width: 380px; }
+    #sbTop { display: flex; align-items: center; justify-content: space-between; gap: 28px; font-weight: 800; }
+    #sbTop .t { font-size: 32px; letter-spacing: 1px; }
+    #sbScore { font-size: 42px; }
+    .tA { color: #75aadb; } .tB { color: #ffdf00; }
+    #sbMarks { display: flex; justify-content: space-between; gap: 34px; margin-top: 4px;
+      border-top: 1px solid rgba(255,255,255,0.15); padding-top: 6px; font-size: 24px; font-weight: 800; letter-spacing: 6px; }
+    .mk-ok { color: #3fd16a; } .mk-x { color: #ff5a4f; } .mk-p { color: rgba(255,255,255,0.35); }
+    #hmsg { display: none; padding: 10px 28px; border-left: 8px solid #fff; text-align: center; max-width: 80vw; }
+    #hmsgL1 { font-weight: 800; font-size: 28px; }
+    #hmsgL2 { font-size: 18px; color: #e8eefc; margin-top: 4px; }
+    #hpow { display: none; position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%);
+      width: min(520px, 70vw); padding: 10px 16px 14px; }
+    #hpow .row { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+    #hpowBar { position: relative; height: 26px; background: #1b2440; border-radius: 8px; overflow: hidden; }
+    #hpowFill { height: 100%; width: 0%; background: #75aadb; border-radius: 8px; }
+    #hpowRisk { position: absolute; top: 0; bottom: 0; width: 3px; background: #ff5a4f; }
+    /* eleccion de postura en la pantalla de inicio */
+    /* v11: opciones de la pantalla de inicio */
+    #opts { margin: 8px 0 4px; font-size: 14px; display: grid; grid-template-columns: auto auto auto; gap: 6px 8px;
+      align-items: center; justify-content: center; }
+    #opts .lab { text-align: right; font-weight: bold; padding-right: 4px; }
+    .opt-btn { padding: 6px 14px; border-radius: 8px; border: 2px solid #75aadb; background: transparent;
+      color: #fff; font-weight: bold; cursor: pointer; }
+    .opt-btn.on { background: #75aadb; color: #10203a; }
+    #ctrlBtns { display: none; position: absolute; left: 16px; bottom: 16px; gap: 8px; pointer-events: auto; }
+    #ctrlBtns button { cursor: pointer; padding: 8px 16px; border-radius: 10px; background: rgba(6,12,30,0.9);
+      font-weight: bold; font-size: 15px; }
+    #endBtn { border: 2px solid #ff8a80; color: #ff8a80; }
+    #endBtn:hover { background: #ff8a80; color: #10203a; }
+    #pauseBtn { border: 2px solid #ffdf00; color: #ffdf00; }
+    #pauseBtn:hover { background: #ffdf00; color: #10203a; }
+    #hfps { display: none; position: absolute; top: 14px; right: 16px; padding: 6px 12px; font-weight: 800; font-size: 16px; }
+    /* v12: ayuda breve abajo */
+    #htip { display: none; position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%);
+      padding: 10px 24px; border-left: 6px solid #ffdf00; font-size: 18px; text-align: center; max-width: 80vw; }
+    /* v16: titulo dorado con borde blanco */
+    .gold-title { font-size: 40px; font-weight: 900; letter-spacing: 2px; line-height: 1.1; margin-bottom: 6px;
+      color: #f6b40e; background: linear-gradient(#ffe68a, #f6b40e 55%, #c98a00); -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.5px #ffffff; paint-order: stroke fill;
+      filter: drop-shadow(0 0 1px #fff) drop-shadow(0 2px 6px rgba(0,0,0,0.5)); }
+    details.more { margin-top: 8px; }
+    details.more summary { cursor: pointer; font-weight: bold; color: #ffdf00; margin-left: 4px; }
+    .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px; align-items: start; text-align: left; margin-top: 8px; }
+    .cols ul { margin: 0; }
+    .side { text-align: center; }
+    @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+    .optrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0; }
+    .optrow .lab { width: 150px; white-space: nowrap; text-align: right; font-weight: bold; }
+  </style>
+
+  <script>
+  /* =========================================================
+     CONFIGURACION - toca estos valores para ajustar dificultad
+     ========================================================= */
+  const CONFIG = {
+    GOAL_W: 7.32,         // ancho del arco (m)
+    GOAL_H: 2.44,         // alto del arco (m)
+    POST_X: 3.72,         // x de los palos dibujados
+    BAR_Y: 2.5,           // altura del travesano dibujado
+    POST_R: 0.06,         // radio de palos y travesano
+    SPOT_Z: -11,          // punto del penal
+    KEEPER_Z: -0.3,       // donde se para el arquero
+    BRA_DUR_SOFT: 1.25,   // (Brasil patea) vuelo de un tiro suave (s) -> mas alto = mas facil atajar
+    BRA_DUR_HARD: 0.72,   // (Brasil patea) vuelo de un tiro con toda la potencia (s)
+    BRA_CORNER: 0.65,     // probabilidad de que Brasil busque un palo (en vez del medio)
+    MOVE_SPEED: 6,        // velocidad lateral del arquero con teclado/joystick (m/s)
+    VR_GAIN: 2.5,         // VR: cada 1 m que te moves de costado en tu casa = 2,5 m en el arco
+    FP_GLOVE_DIST: 1.4,   // PC primera persona: a que distancia delante tuyo van los guantes
+    GLOVE_R: 0.24,        // radio de "atajada" de cada guante
+    BALL_R: 0.18,         // radio de la pelota
+    GLOVE_GAP: 0.27,      // separacion entre guantes desde el centro (PC)
+    SEATED_EYE: 1.62,     // sentado: a que altura queda la vista dentro del juego (m)
+    SEATED_GLOVE_R: 0.34, // sentado: radio de atajada de cada guante (mas grande)
+    SEATED_REACH: 1.5,    // sentado: cuanto se "estiran" los brazos hacia abajo
+    SEATED_LAT_A: 1.5,    // sentado: estiramiento lateral cerca del cuerpo (preciso)
+    SEATED_LAT_B: 3.3,    // sentado: estiramiento extra cuando el brazo va bien al costado
+    SEATED_LAT_R: 0.7,    // sentado: distancia del brazo (m) a la que se llega al palo
+    END_HOLD: 1.5,        // segundos que hay que mantener B/Y para terminar la tanda
+    TAP_MAX: 0.35,        // un toque a B/Y mas corto que esto = pausa
+    TIP_KICKS: 2,         // cuantos penales de Brasil muestran la ayuda de como atajar
+    /* v12: dificultades. braDur: multiplica la duracion del tiro de Brasil (mas = mas lento);
+       braCorner: cuanto busca Brasil los palos; braRun: carrera del pateador de Brasil (s); prep: espera antes de cada penal (s);
+       keeper*: arquero de Brasil cuando pateas vos; runTime: segundos para apuntar; powerHz: velocidad de la barra;
+       powerTime: segundos para frenar la barra (si no, sale con la minima potencia) */
+    // v15: interfaz del casco dentro del estadio (carteles fijos, no pegados a la cara)
+    UI_Z_KEEP: -5.3,      // atajando: carteles a ~5 m, arriba del area (no tapan al pateador ni la pelota)
+    UI_Z_KICK: -6.5,      // pateando: carteles a mitad de camino, por encima del arco
+    UI_Y: 2.78,           // altura base de los carteles
+    UI_SCALE: 2.7,        // tamano de los carteles (texto grande a media distancia)
+    SHOW_FPS: false,      // contador de cuadros por segundo (true para medir; en el evento queda apagado)
+    FACE_SAFE: 0.5,       // v16: Brasil nunca patea a menos de esta distancia (m) de los ojos del arquero
+    REACH_FACTOR: 1.3,    // v15: el tiro mas alto de Brasil = altura de los ojos x esto (brazo estirado)
+    SHOT_MAX_Y: 2.2,      // tope absoluto de altura de los tiros de Brasil (m)
+    POWER_WARN: 1.0,      // segundos finales en que la barra avisa que se termina el tiempo
+    TIMEOUT_REACH: 1.3,   // alcance extra del arquero de Brasil ante un tiro sin potencia (casi imposible de meter)
+    DIFFS: {
+      // v15: facil mas permisivo (tiros de Brasil mas lentos y al medio, guantes mas grandes, tus tiros mas precisos)
+      easy:   { braDur: 1.4,  braCorner: 0.3,  braRun: 0.9,  prep: 2.0, keeperReads: 0.05, keeperReach: 0.5,  keeperReachHigh: 0.35,
+                keeperCorrect: 1.6, keeperDiveX: 2.7,  runTime: 3.0, powerHz: 0.55, powerTime: 10, gloveBonus: 0.1, spreadMul: 0.7 },
+      normal: { braDur: 1.0,  braCorner: 0.65, braRun: 0.7,  prep: 1.6, keeperReads: 0.15, keeperReach: 0.65, keeperReachHigh: 0.45,
+                keeperCorrect: 2.2, keeperDiveX: 3.0,  runTime: 2.0, powerHz: 0.8,  powerTime: 6 },
+      hard:   { braDur: 0.85, braCorner: 0.75, braRun: 0.55, prep: 1.2, keeperReads: 0.25, keeperReach: 0.72, keeperReachHigh: 0.52,
+                keeperCorrect: 2.6, keeperDiveX: 3.25, runTime: 1.6, powerHz: 1.0,  powerTime: 3 }
+    },
+    FADE_TIME: 0.25,      // duracion del fundido a negro en los cambios de vista (s)
+    PC_RANGE: 3.3,        // compu: el mouse de borde a borde de la pantalla lleva al arquero de palo a palo
+    ROUNDS: 5,
+
+    /* ---------- Argentina patea ---------- */
+    POWER_HZ: 0.8,        // cuantas veces por segundo sube y baja la barra de potencia
+    RUN_START: -16.5,     // donde arranca la carrera (z de la cabeza)
+    RUN_END: -12.0,       // donde termina (1 m detras de la pelota)
+    RUN_TIME: 2.0,        // duracion de la carrera = tiempo para apuntar (s)
+    SHOT_DUR_SOFT: 1.15,  // vuelo de un tiro con potencia 0 (s)
+    SHOT_DUR_HARD: 0.42,  // vuelo de un tiro con potencia maxima (s)
+    SPREAD_BASE: 0.06,    // desvio minimo de cualquier tiro (m)
+    SPREAD_POWER: 0.14,   // desvio extra por pegarle fuerte
+    SPREAD_EDGE: 0.55,    // desvio extra por pegarle fuerte cerca del palo/travesano
+    EDGE_ZONE: 1.2,       // a cuantos metros del palo empieza a contar el riesgo
+    HIGH_POWER: 0.85,     // por encima de esto el tiro tiende a irse alto
+    KEEPER_READS: 0.15,   // probabilidad de que el arquero de Brasil adivine el lado
+    KEEPER_START: 0.12,   // cuando empieza a tirarse (s despues del remate)
+    KEEPER_REACT: 0.38,   // cuando puede corregir hacia la pelota real (s)
+    KEEPER_DIVE_X: 3.0,   // hasta donde se tira cuando elige un palo (m)
+    KEEPER_DIVE_SPEED: 5.5,   // velocidad de la estirada hacia el lado elegido (m/s)
+    KEEPER_CORRECT_SPEED: 2.2,// corregir hacia la pelota si va para el mismo lado (m/s)
+    KEEPER_REVERSE_SPEED: 1.0,// corregir si ya se tiro para el otro lado (m/s)
+    KEEPER_REACH: 0.65,   // alcance lateral del arquero (m)
+    KEEPER_REACH_HIGH: 0.45,  // alcance para tiros altos (m)
+    HIGH_Y: 1.9,          // desde que altura un tiro se considera "alto"
+
+    /* ---------- v6: estadio ---------- */
+    FIELD_L: 105,         // largo de la cancha (el arco nuestro esta en z = 0, el otro en z = -105)
+    FIELD_HALF_W: 34,     // medio ancho de la cancha
+    STAND_SIDE_X: 40,     // donde empiezan las tribunas laterales
+    STAND_NEAR_Z: 7,      // donde empieza la tribuna detras de nuestro arco
+    STAND_FAR_Z: -112,    // donde empieza la tribuna del otro arco
+    STAND_ROWS: 22,       // filas de cada tribuna
+    ROW_DEPTH: 0.85,      // profundidad de cada escalon (m)
+    ROW_RISE: 0.5,        // altura de cada escalon (m)
+    STAND_FRONT_H: 1.6,   // altura del muro delantero de la tribuna
+    SEAT_GAP: 0.85,       // separacion entre hinchas (mas chico = mas gente, mas pesado)
+    EMPTY_SEATS: 0.08,    // proporcion de lugares vacios
+    LOOK_SPEED: 0.0035    // PC: sensibilidad de mirar con clic derecho
+  };
+
+  // Reglas que ve el jugador con el casco (en la compu estan en la pantalla de inicio)
+  // v16: reglas basicas (siempre a la vista) y "mas reglas" (en una segunda pagina del cartel)
+  const rulesVR = o => {
+    const mano = o.hand === 'left' ? 'izquierda' : 'derecha';
+    const t = (CONFIG.DIFFS[o.diff] || CONFIG.DIFFS.normal).powerTime;
+    return [
+      `Tanda de 5 penales por equipo; si siguen empatados, muerte súbita. ${o.first === 'kick' ? 'Empezás pateando vos.' : 'Empezás atajando: patea primero Brasil.'}`,
+      'Atajar: poné las manos donde va la pelota. De pie, movete de costado; sentado, estirá los brazos.',
+      `Patear: frená la barra de potencia con el gatillo (tenés ${t} segundos) y apuntá con la mano ${mano}: la pelota sale hacia donde apuntás.`,
+      'A o X: recentrarte. Tocá B o Y para pausar; mantenelo apretado para terminar.'
+    ];
+  };
+  const rulesMoreVR = o => {
+    const t = (CONFIG.DIFFS[o.diff] || CONFIG.DIFFS.normal).powerTime;
+    return [
+      'Fuerte o suave: pegarle fuerte es más difícil de atajar, pero cerca del palo se te puede ir. Suave es más preciso, pero el arquero llega.',
+      'En la zona roja de la barra de potencia, la pelota se puede ir alta.',
+      `Si no frenás la barra en ${t} segundos (en el último segundo titila en rojo), la pelota sale con la mínima potencia: casi imposible de meter.`,
+      o.comfort === 'comfort' ? 'Sin carrera: aparecés detrás de la pelota y tenés unos segundos para apuntar quieto.'
+                              : 'Con carrera: mientras el jugador corre hacia la pelota tenés unos segundos para apuntar.',
+      'Los brasileños también le pegan a veces suave y a veces fuerte. Nunca te van a patear a la cara.',
+      'Cuando atajás, vibra el control de esa mano. También vibra al patear.',
+      'Práctica: si la elegís, antes de la tanda hay un penal para atajar y otro para patear que no cuentan.'
+    ];
+  };
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const gauss = () => {
+    let u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  AFRAME.registerComponent('penalty-game', {
+    init() {
+      this.state = 'idle';
+      this.timers = [];
+      this.bra = []; this.arg = [];
+      this.keys = {};
+      this.mouse = { x: 0, y: 0 };
+      this.stick = { left: 0, right: 0 };
+      this.inVR = false;
+      this.keeperX = 0;
+      this.gloveTarget = new THREE.Vector3(0, 1.25, 0);
+      this.view = 'fp';                 // 'fp' primera persona (default) | 'tp' tercera persona
+      this.raycaster = new THREE.Raycaster();
+      this.ndc = new THREE.Vector2();
+      this.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      this.goalPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);   // plano de la linea de gol (z = 0)
+      this.q = new THREE.Quaternion(); this.hq = new THREE.Quaternion(); this.hq2 = new THREE.Quaternion();
+      this.yAxis = new THREE.Vector3(0, 1, 0);
+      this.headLocal = new THREE.Vector3(); this.off = new THREE.Vector3();
+      this.centered = false; this.centerLat = 0; this.centerOffZ = 0; this.stickOffset = 0;
+      this.baseYaw = 0;
+      this.kickView = false;            // true mientras el jugador esta pateando
+      this.power = 0; this.aim = new THREE.Vector3(0, 1, 0);
+      this.ray = new THREE.Ray(); this.rayO = new THREE.Vector3(); this.rayD = new THREE.Vector3();
+      this.kX = 0; this.kGuess = 0; this.kDir = 0;
+      // v6: mirar alrededor en PC
+      this.look = { yaw: 0, pitch: 0 }; this.basePitch = 0; this.dragging = false;
+      this.mat4 = new THREE.Matrix4();
+      // v9: postura
+      this.stance = 'stand'; this.heightOff = 0; this.reachOn = false;
+      // v11: opciones del jugador (se recuerdan entre partidas)
+      this.opts = { stance: 'stand', comfort: 'normal', hand: 'right', diff: 'normal', practice: 'yes', first: 'keep' };
+      try { Object.assign(this.opts, JSON.parse(localStorage.getItem('penalesVR.opts') || '{}')); } catch (e) { }
+      this.stance = this.opts.stance;
+      this.menuButtons = []; this.menuHover = { left: null, right: null }; this.menuHoverKey = ''; this.menuPage = 'main';
+      this.holdT = 0; this.holding = false; this.lastMsg = ['', '#fff'];
+      this.fadeA = 0; this.fadeTarget = 0; this.fadeSpeed = 4;
+      this.paused = false; this.practice = false; this.tipT = 0;
+      this.fps = { n: 0, t0: performance.now(), val: 0 };
+      this.eyeH = 1.65;                                 // v15: altura de los ojos medida al centrarse
+
+      // vectores reutilizables
+      this.from = new THREE.Vector3(); this.target = new THREE.Vector3();
+      this.prev = new THREE.Vector3(); this.vel = new THREE.Vector3();
+      this.tmp = new THREE.Vector3(); this.tmp2 = new THREE.Vector3(); this.tmp3 = new THREE.Vector3();
+      this.ab = new THREE.Vector3(); this.ap = new THREE.Vector3(); this.cp = new THREE.Vector3();
+
+      if (this.el.hasLoaded) this.setup();
+      else this.el.addEventListener('loaded', () => this.setup());
+    },
+
+    setup() {
+      const $ = id => document.getElementById(id);
+      this.ball = $('ball'); this.shadow = $('ballShadow');
+      this.kicker = $('kicker'); this.keeper = $('keeper'); this.avatar = $('avatar');
+      this.body = $('keeperBody');
+      this.brKeeper = $('brKeeper'); this.brBody = $('brBody');
+      this.deskL = $('gloveDL'); this.deskR = $('gloveDR');
+      this.handL = $('handL'); this.handR = $('handR');
+      this.vrL = $('gloveVL'); this.vrR = $('gloveVR');
+      this.rig = $('rig'); this.cam = $('cam');
+      this.crosshair = $('crosshair');
+      this.overlay = $('overlay'); this.resultEl = $('result'); this.startBtn = $('startBtn');
+
+      this.buildPitch();
+      this.buildStadium();
+      this.buildSky();
+      this.buildHud();
+      this.resetBall();
+      this.updateScore();
+      this.msg('¡Bienvenido a Coronados de gloria!\nApretá ESPACIO o el gatillo para empezar', '#f6b40e');
+
+      // --- Teclado y mouse (escritorio) ---
+      window.addEventListener('keydown', e => {
+        this.keys[e.code] = true;
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          if (!e.repeat) this.action();
+        }
+      });
+      window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+      window.addEventListener('mousemove', e => {
+        this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        this.mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
+        if (this.dragging && !this.inVR) {
+          this.look.yaw = clamp(this.look.yaw - e.movementX * CONFIG.LOOK_SPEED, -Math.PI, Math.PI);
+          this.look.pitch = clamp(this.look.pitch - e.movementY * CONFIG.LOOK_SPEED, -1.0, 1.0);
+        }
+      });
+      const inOverlay = e => e.target && e.target.closest && e.target.closest('#overlay');
+      window.addEventListener('contextmenu', e => { if (!inOverlay(e)) e.preventDefault(); });
+      window.addEventListener('mousedown', e => {
+        if (inOverlay(e)) return;
+        if (e.button === 2) { this.dragging = true; return; }          // clic derecho = mirar alrededor
+        if (e.button === 0 && this.state === 'kPower') this.action();
+      });
+      window.addEventListener('mouseup', e => { if (e.button === 2) this.dragging = false; });
+      window.addEventListener('blur', () => { this.dragging = false; });
+      this.startBtn.addEventListener('click', () => this.startMatch());
+
+      // --- Controles VR ---
+      this.handL.addEventListener('triggerdown', () => this.action('left'));
+      this.handR.addEventListener('triggerdown', () => this.action('right'));
+      this.handL.addEventListener('thumbstickmoved', e => { this.stick.left = e.detail.x; });
+      this.handR.addEventListener('thumbstickmoved', e => { this.stick.right = e.detail.x; });
+
+      // v11: A o X = recentrarse (el grip queda libre, como manda la convencion: grip = agarrar)
+      const onRecenter = () => { if (this.inVR && !this.kickView) { this.recenter(); this.pulse('both', 0.25, 40); } };
+      this.handR.addEventListener('abuttondown', onRecenter);
+      this.handL.addEventListener('xbuttondown', onRecenter);
+      // v11: mantener B o Y = terminar la tanda (mantener evita terminarla por error)
+      // v12: toque corto = pausa / seguir; mantener = terminar
+      const holdOn = () => { this.holding = true; this.holdT = 0; };
+      const holdOff = () => {
+        if (this.holding && this.holdT < CONFIG.TAP_MAX) this.togglePause();
+        else if (this.holding && this.holdT < CONFIG.END_HOLD) this.restoreTop();
+        this.holding = false; this.holdT = 0;
+      };
+      this.handR.addEventListener('bbuttondown', holdOn); this.handR.addEventListener('bbuttonup', holdOff);
+      this.handL.addEventListener('ybuttondown', holdOn); this.handL.addEventListener('ybuttonup', holdOff);
+      // opciones en la pantalla de inicio (compu)
+      document.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', ev => {
+        ev.stopPropagation(); this.setOpt(b.dataset.opt, b.dataset.val);
+      }));
+      const endBtn = document.getElementById('endBtn');
+      if (endBtn) endBtn.addEventListener('click', ev => { ev.stopPropagation(); this.terminate(); });
+      // v17: "Entrar a la cancha" (casco) y "Jugar en pantalla"
+      const enterBtn = document.getElementById('enterBtn');
+      if (enterBtn) enterBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        this.initAudio();                               // aprovecha el toque para habilitar el sonido
+        try { const pr = this.el.enterVR(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { }
+      });
+      const screenLink = document.getElementById('screenLink');
+      if (screenLink) screenLink.addEventListener('click', ev => { ev.stopPropagation(); document.body.classList.add('pantalla'); });
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.addEventListener('click', ev => { ev.stopPropagation(); this.togglePause(); });
+
+      // V = cambiar entre primera y tercera persona (PC, solo como arquero). R = volver a mirar al frente.
+      window.addEventListener('keydown', e => {
+        if (e.code === 'KeyV' && !this.inVR && !this.kickView) {
+          this.view = this.view === 'fp' ? 'tp' : 'fp';
+          this.applyView();
+        }
+        if (e.code === 'KeyR') { this.look.yaw = 0; this.look.pitch = 0; }
+        if (e.code === 'Escape') this.terminate();
+        if (e.code === 'KeyP') this.togglePause();
+      });
+
+      this.el.addEventListener('enter-vr', () => {
+        if (!this.el.is('vr-mode')) return;
+        this.inVR = true; this.dragging = false;
+        this.cam.object3D.rotation.set(0, 0, 0); this.cam.object3D.position.set(0, 0, 0);   // en VR manda el casco
+        this.applyView();
+        this.msg('¡Bienvenido a Coronados de gloria!\nParate derecho, mirá al arco y apretá A o X para centrarte', '#f6b40e');
+        this.schedule(0.6, () => this.recenter());   // esperar a tener la pose del casco
+      });
+      this.el.addEventListener('exit-vr', () => { this.inVR = false; this.applyView(); this.applyStance(); });
+      this.applyView();
+      this.syncOptButtons();
+
+      // v8: si este navegador no puede entrar en VR (compu sin casco), se oculta el boton de VR/pantalla completa
+      document.body.classList.add('sin-casco');
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        navigator.xr.isSessionSupported('immersive-vr')
+          .then(ok => { if (ok) { document.body.classList.remove('sin-casco'); document.body.classList.add('con-casco'); } })
+          .catch(() => {});
+      }
+    },
+
+    // gatillo / espacio / click
+    action(hand) {
+      if (this.state === 'idle' || this.state === 'ended') {
+        if (this.inVR && hand) this.menuSelect(hand);   // en el casco se elige en el menu con el laser
+        else this.startMatch();
+      }
+      else if (this.state === 'kPower') this.lockPower();
+    },
+
+    /* =========================================================
+       v11: OPCIONES (postura, carrera, mano) + MENU VR CON LASER + TERMINAR
+       ========================================================= */
+    setOpt(key, val) {
+      if (!(key in this.opts)) return;
+      this.opts[key] = val;
+      try { localStorage.setItem('penalesVR.opts', JSON.stringify(this.opts)); } catch (e) { }
+      if (key === 'stance') { this.stance = val; this.applyStance(); }
+      this.drawRules(this.lastResult || '');
+      this.syncOptButtons();
+    },
+
+    syncOptButtons() {
+      document.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('on', this.opts[b.dataset.opt] === b.dataset.val));
+    },
+
+    D() { return CONFIG.DIFFS[this.opts.diff] || CONFIG.DIFFS.normal; },
+
+    aimHand() { return this.opts.hand === 'left' ? this.handL : this.handR; },
+    aimSide() { return this.opts.hand === 'left' ? 'left' : 'right'; },
+    laserOf(hand) { return hand === this.handL ? this.laserL : this.laserR; },
+
+    setLaser(line, from, to) {
+      const pos = line.geometry.attributes.position;
+      pos.setXYZ(0, from.x, from.y, from.z); pos.setXYZ(1, to.x, to.y, to.z); pos.needsUpdate = true;
+    },
+
+    menuVisible() { return this.inVR && !this.kickView && (this.state === 'idle' || this.state === 'ended'); },
+
+    // rayos de las dos manos contra el cartel del menu
+    updateMenuRays() {
+      const on = this.menuVisible();
+      if (!on) { if (this.menuRaysOn) { this.laserL.visible = this.laserR.visible = false; this.menuRaysOn = false; } return; }
+      this.menuRaysOn = true;
+      const P = this.rulesPanel, m = P.mesh;
+      m.getWorldPosition(this.tmp3);
+      m.getWorldQuaternion(this.hq);
+      this.menuNormal = this.menuNormal || new THREE.Vector3();
+      this.menuNormal.set(0, 0, 1).applyQuaternion(this.hq);
+      this.menuPlane = this.menuPlane || new THREE.Plane();
+      this.menuPlane.setFromNormalAndCoplanarPoint(this.menuNormal, this.tmp3);
+      for (const [hand, side] of [[this.handL, 'left'], [this.handR, 'right']]) {
+        const line = this.laserOf(hand);
+        hand.object3D.getWorldPosition(this.rayO);
+        hand.object3D.getWorldQuaternion(this.hq2);
+        this.rayD.set(0, 0, -1).applyQuaternion(this.hq2);
+        this.ray.set(this.rayO, this.rayD);
+        let id = null;
+        const hit = this.ray.intersectPlane(this.menuPlane, this.tmp2);
+        if (hit) {
+          this.tmp.copy(this.tmp2); m.worldToLocal(this.tmp);
+          const u = (this.tmp.x / P.w + 0.5) * P.c.width, v = (0.5 - this.tmp.y / P.h) * P.c.height;
+          for (const bt of this.menuButtons) if (u >= bt.x && u <= bt.x + bt.w && v >= bt.y && v <= bt.y + bt.h) id = bt.id;
+          const inside = u >= 0 && u <= P.c.width && v >= 0 && v <= P.c.height;
+          this.setLaser(line, this.rayO, inside ? this.tmp2 : this.tmp.copy(this.rayO).addScaledVector(this.rayD, 4));
+        } else this.setLaser(line, this.rayO, this.tmp.copy(this.rayO).addScaledVector(this.rayD, 4));
+        line.visible = true;
+        if (id !== this.menuHover[side]) { this.menuHover[side] = id; if (id) this.pulse(side, 0.15, 20); }
+      }
+      const key = `${this.menuHover.left}|${this.menuHover.right}`;
+      if (key !== this.menuHoverKey) { this.menuHoverKey = key; this.drawRules(this.lastResult || ''); }
+    },
+
+    menuSelect(side) {
+      const id = this.menuHover[side];
+      if (!id) return;
+      const bt = this.menuButtons.find(b => b.id === id);
+      if (!bt) return;
+      this.initAudio();
+      this.pulse(side, 0.5, 50); this.tone(700, 0.08, 'square', 0.05);
+      if (bt.id === 'play') { this.menuPage = 'main'; this.startMatch(); }
+      else if (bt.id === 'more' || bt.id === 'back') { this.menuPage = bt.id === 'more' ? 'more' : 'main'; this.drawRules(this.lastResult || ''); }
+      else this.setOpt(bt.opt, bt.val);
+    },
+
+    // terminar la tanda (boton Terminar / Esc / mantener B o Y)
+    terminate() {
+      if (this.state === 'idle' || this.state === 'ended') return;
+      this.timers = []; this.holding = false; this.holdT = 0;
+      if (this.paused) { this.paused = false; this.setPausedUI(false); }
+      this.practice = false; this.hideTip();
+      if (this.kickView) this.exitKickerView();
+      this.resetBall();
+      this.kicker.object3D.position.set(-1.0, 0, CONFIG.SPOT_Z - 2);
+      this.state = 'ended';
+      this.fadeTarget = 0;
+      const ga = this.arg.filter(Boolean).length, gb = this.bra.filter(Boolean).length;
+      const txt = 'Tanda terminada';
+      this.msg(`${txt}  ${ga} - ${gb}`, '#ffffff');
+      this.menuPage = 'main'; this.drawRules(`${txt}: Argentina ${ga} - ${gb} Brasil`);
+      this.resultEl.textContent = `${txt}: Argentina ${ga} - ${gb} Brasil`;
+      this.startBtn.textContent = 'Jugar de nuevo';
+      this.pulse('both', 0.4, 120);
+      if (!this.inVR) this.overlay.style.display = 'flex';
+    },
+
+    togglePause() {
+      if (this.state === 'idle' || this.state === 'ended') return;
+      this.paused = !this.paused;
+      this.setPausedUI(this.paused);
+      this.pulse('both', 0.3, 40);
+    },
+
+    setPausedUI(p) {
+      if (this.master && this.ac) this.master.gain.setTargetAtTime(p ? 0.25 : 0.9, this.ac.currentTime, 0.1);
+      if (this.dom.pauseBtn) this.dom.pauseBtn.textContent = p ? '▶ Seguir (P)' : '❚❚ Pausa (P)';
+      if (p) {
+        this.drawTop(this.inVR ? 'Pausa\nTocá B o Y para seguir  ·  Mantené B o Y para terminar'
+                               : 'Pausa\nP o el botón Pausa para seguir  ·  Esc para terminar', '#ffdf00');
+        const mano = this.opts.hand === 'left' ? 'izquierda' : 'derecha';
+        this.showTip(this.inVR ? `Atajar: manos a la pelota  ·  Patear: gatillo frena la barra y apuntás con la mano ${mano}  ·  A/X: recentrarte`
+                               : 'Atajar: mouse  ·  Patear: espacio o click frena la barra y apuntás con el mouse  ·  Clic derecho: mirar', 1e9);
+      } else { this.restoreTop(); this.hideTip(); }
+    },
+
+    restoreTop() {
+      if (this.paused) this.setPausedUI(true);
+      else this.drawTop(this.lastMsg[0], this.lastMsg[1]);
+    },
+
+    updateUiButtons() {
+      if (!this.dom.ctrl) return;
+      this.dom.ctrl.style.display = (this.state === 'idle' || this.state === 'ended' || this.inVR) ? 'none' : 'flex';
+    },
+
+    updateHold(dt) {
+      if (!this.holding || this.state === 'idle' || this.state === 'ended') return;
+      this.holdT += dt;
+      if (this.holdT < CONFIG.TAP_MAX) return;          // todavia puede ser un toque (pausa)
+      const pct = Math.min(100, Math.round(this.holdT / CONFIG.END_HOLD * 100));
+      this.drawTop(`Terminando la tanda... ${pct}%\nSoltá el botón para seguir jugando`, '#ff8a80');
+      if (this.holdT >= CONFIG.END_HOLD) this.terminate();
+    },
+
+    // fundido a negro (comodidad en los cambios de vista)
+    fadeSwap(fn) {
+      this.fadeTarget = 1; this.fadeSpeed = 1 / CONFIG.FADE_TIME;
+      this.schedule(CONFIG.FADE_TIME + 0.03, () => { fn(); this.fadeTarget = 0; });
+    },
+
+    updateFade(dt) {
+      if (this.fadeA !== this.fadeTarget) {
+        const d = this.fadeSpeed * dt;
+        this.fadeA = this.fadeA < this.fadeTarget ? Math.min(this.fadeTarget, this.fadeA + d) : Math.max(this.fadeTarget, this.fadeA - d);
+        this.fadeMesh.material.opacity = this.fadeA;
+      }
+      this.fadeMesh.visible = this.fadeA > 0.001;
+      if (this.fadeMesh.visible) this.el.camera.getWorldPosition(this.fadeMesh.position);
+    },
+
+    applyView() {
+      if (this.kickView) return;   // mientras se patea, la camara la maneja el modo pateador
+      const r = this.rig.object3D;
+      const fp = this.inVR || this.view === 'fp';
+      this.look.yaw = 0; this.look.pitch = 0;
+      if (this.inVR) {
+        r.position.set(0, this.heightOff, CONFIG.KEEPER_Z);
+        r.rotation.set(0, this.baseYaw, 0);
+        this.overlay.style.display = 'none';
+      } else {
+        r.rotation.set(0, 0, 0);
+        if (this.view === 'fp') {
+          r.position.set(this.keeperX, 0, CONFIG.KEEPER_Z);
+          this.cam.object3D.position.set(0, 1.65, 0);
+          this.basePitch = THREE.MathUtils.degToRad(-12);
+        } else {
+          r.position.set(0, 0, 4.2);
+          this.cam.object3D.position.set(0, 2, 0);
+          this.basePitch = THREE.MathUtils.degToRad(-8);
+        }
+        if (this.state === 'idle' || this.state === 'ended') this.overlay.style.display = 'flex';
+      }
+      this.avatar.object3D.visible = !fp;
+      this.deskL.object3D.visible = !this.inVR;
+      this.deskR.object3D.visible = !this.inVR;
+      this.handL.object3D.visible = this.inVR;
+      this.handR.object3D.visible = this.inVR;
+      this.vrL.object3D.visible = true;
+      this.vrR.object3D.visible = true;
+      document.body.style.cursor = (fp && !this.inVR) ? 'crosshair' : 'default';
+    },
+
+    // PC: aplica el "mirar alrededor" a la camara (en VR la cabeza manda)
+    updateLook() {
+      if (this.inVR) return;
+      const c = this.cam.object3D;
+      c.rotation.order = 'YXZ';
+      c.rotation.set(this.basePitch + this.look.pitch, this.look.yaw, 0);
+    },
+
+    /* ---------- VR: posicion de la cabeza en coordenadas del rig ---------- */
+    headInRig(out) {
+      this.el.camera.getWorldPosition(out);
+      return this.rig.object3D.worldToLocal(out);
+    },
+
+    // Toma la posicion/orientacion actual del jugador como "centro del arco mirando al pateador"
+    recenter() {
+      const r = this.rig.object3D;
+      this.el.camera.getWorldQuaternion(this.q);
+      this.tmp.set(0, 0, -1).applyQuaternion(this.q);
+      const yaw = Math.atan2(-this.tmp.x, -this.tmp.z);
+      this.headInRig(this.headLocal);
+      r.rotation.set(0, r.rotation.y - yaw, 0);
+      this.baseYaw = r.rotation.y;
+      this.off.copy(this.headLocal).applyAxisAngle(this.yAxis, r.rotation.y);
+      this.centerLat = this.off.x;
+      this.centerOffZ = this.off.z;
+      this.stickOffset = 0;
+      r.position.x = -this.off.x;
+      r.position.z = CONFIG.KEEPER_Z - this.off.z;
+      this.centered = true;
+      this.eyeH = clamp(this.headLocal.y, 0.8, 2.1);   // v15: altura real de los ojos (para no patear donde no llega)
+      this.applyStance();               // v9: altura segun de pie / sentado
+    },
+
+    // VR: mueve el rig para que la cabeza del jugador quede en (x, z) mirando segun yaw
+    placeHead(x, z, yaw) {
+      const r = this.rig.object3D;
+      this.headInRig(this.headLocal);
+      r.rotation.set(0, yaw, 0);
+      this.off.copy(this.headLocal).applyAxisAngle(this.yAxis, yaw);
+      r.position.x = x - this.off.x;
+      r.position.z = z - this.off.z;
+    },
+
+    /* =========================================================
+       v6: ESTADIO DE NOCHE (todo generado por codigo, sin archivos)
+       ========================================================= */
+    addMesh(geo, mat, x, y, z) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      this.el.object3D.add(m);
+      return m;
+    },
+
+    buildPitch() {
+      const L = CONFIG.FIELD_L, HW = CONFIG.FIELD_HALF_W;
+      // pasto alrededor de la cancha (hasta las tribunas)
+      const apron = new THREE.Mesh(new THREE.PlaneGeometry(200, 220),
+        new THREE.MeshLambertMaterial({ color: '#2c7a35' }));
+      apron.rotation.x = -Math.PI / 2; apron.position.set(0, -0.01, -L / 2);
+      this.el.object3D.add(apron);
+      // franjas de la cancha
+      const nStripes = 14, sl = L / nStripes;
+      const mA = new THREE.MeshLambertMaterial({ color: '#3a9a43' });
+      const mB = new THREE.MeshLambertMaterial({ color: '#43ab4c' });
+      for (let i = 0; i < nStripes; i++) {
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 6, sl), i % 2 ? mA : mB);
+        s.rotation.x = -Math.PI / 2; s.position.set(0, 0, -sl / 2 - i * sl);
+        this.el.object3D.add(s);
+      }
+      // lineas
+      const lm = new THREE.MeshBasicMaterial({ color: '#f4f4f4' });
+      const W = 0.12, Y = 0.012;
+      const lineX = (x1, x2, z) => { const g = new THREE.PlaneGeometry(Math.abs(x2 - x1) + W, W);
+        const m = new THREE.Mesh(g, lm); m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, Y, z); this.el.object3D.add(m); };
+      const lineZ = (x, z1, z2) => { const g = new THREE.PlaneGeometry(W, Math.abs(z2 - z1));
+        const m = new THREE.Mesh(g, lm); m.rotation.x = -Math.PI / 2; m.position.set(x, Y, (z1 + z2) / 2); this.el.object3D.add(m); };
+      const ring = (x, z, r, start = 0, len = Math.PI * 2) => {
+        const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r + 0.06, 64, 1, start, len), lm);
+        m.rotation.x = -Math.PI / 2; m.position.set(x, Y, z); this.el.object3D.add(m); };
+      const spot = (x, z) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), lm);
+        m.rotation.x = -Math.PI / 2; m.position.set(x, Y + 0.001, z); this.el.object3D.add(m); };
+
+      lineX(-HW, HW, 0); lineX(-HW, HW, -L);         // lineas de fondo
+      lineZ(-HW, 0, -L); lineZ(HW, 0, -L);           // laterales
+      lineX(-HW, HW, -L / 2);                        // mitad de cancha
+      ring(0, -L / 2, 9.15); spot(0, -L / 2);
+      // areas (en los dos arcos). dir = hacia donde va la cancha desde ese arco
+      for (const [gz, dir] of [[0, -1], [-L, 1]]) {
+        lineX(-20.16, 20.16, gz + dir * 16.5); lineZ(-20.16, gz, gz + dir * 16.5); lineZ(20.16, gz, gz + dir * 16.5);
+        lineX(-9.16, 9.16, gz + dir * 5.5); lineZ(-9.16, gz, gz + dir * 5.5); lineZ(9.16, gz, gz + dir * 5.5);
+        spot(0, gz + dir * 11);
+        // medialuna: parte del circulo que queda fuera del area
+        const a0 = Math.asin(5.5 / 9.15);
+        if (dir < 0) ring(0, gz - 11, 9.15, a0, Math.PI - 2 * a0);
+        else ring(0, gz + 11, 9.15, Math.PI + a0, Math.PI - 2 * a0);
+      }
+      // arco del fondo
+      const pm = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+      const post = new THREE.CylinderGeometry(0.06, 0.06, 2.5, 10);
+      this.addMesh(post, pm, -3.72, 1.25, -L); this.addMesh(post, pm, 3.72, 1.25, -L);
+      const bar = this.addMesh(new THREE.CylinderGeometry(0.06, 0.06, 7.56, 10), pm, 0, 2.5, -L);
+      bar.rotation.z = Math.PI / 2;
+      const net = this.addMesh(new THREE.BoxGeometry(7.32, 2.44, 1.5),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.3 }), 0, 1.22, -L - 0.75);
+    },
+
+    flagTexture(kind) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+      const g = c.getContext('2d');
+      if (kind === 'ARG') {
+        g.fillStyle = '#75aadb'; g.fillRect(0, 0, 256, 160);
+        g.fillStyle = '#ffffff'; g.fillRect(0, 53, 256, 54);
+        g.fillStyle = '#f6b40e'; g.beginPath(); g.arc(128, 80, 17, 0, Math.PI * 2); g.fill();
+      } else {
+        g.fillStyle = '#009c3b'; g.fillRect(0, 0, 256, 160);
+        g.fillStyle = '#ffdf00'; g.beginPath();
+        g.moveTo(128, 14); g.lineTo(242, 80); g.lineTo(128, 146); g.lineTo(14, 80); g.closePath(); g.fill();
+        g.fillStyle = '#002776'; g.beginPath(); g.arc(128, 80, 34, 0, Math.PI * 2); g.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    },
+
+    glowTexture() {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grd.addColorStop(0, 'rgba(255,255,240,1)');
+      grd.addColorStop(0.25, 'rgba(255,250,220,0.6)');
+      grd.addColorStop(1, 'rgba(255,250,220,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    },
+
+    buildStadium() {
+      const S = CONFIG;
+      const R = S.STAND_ROWS, rd = S.ROW_DEPTH, rh = S.ROW_RISE, F = S.STAND_FRONT_H;
+      const depth = R * rd, topH = F + (R - 1) * rh;
+      const SX = S.STAND_SIDE_X, NZ = S.STAND_NEAR_Z, FZ = S.STAND_FAR_Z;
+      const sideZ1 = NZ + depth, sideZ2 = FZ - depth, sideLen = sideZ1 - sideZ2, sideMid = (sideZ1 + sideZ2) / 2;
+      const endW = SX * 2;
+      const standMat = new THREE.MeshLambertMaterial({ color: '#30364a' });
+      const wallMat = new THREE.MeshLambertMaterial({ color: '#1c2030' });
+      const seats = [];
+      const slope = Math.atan2(rh, rd);
+
+      // --- escalones ---
+      for (let i = 0; i < R; i++) {
+        const h = F + i * rh, off = i * rd + rd / 2;
+        // laterales (x<0 Brasil, x>0 Argentina)
+        for (const sg of [-1, 1]) {
+          this.addMesh(new THREE.BoxGeometry(rd, h, sideLen), standMat, sg * (SX + off), h / 2, sideMid);
+          for (let z = sideZ2 + 0.6; z < sideZ1 - 0.6; z += S.SEAT_GAP) {
+            if (Math.random() < S.EMPTY_SEATS) continue;
+            seats.push({ x: sg * (SX + off) + rand(-0.1, 0.1), y: h, z: z + rand(-0.12, 0.12), side: sg > 0 ? 'ARG' : 'BRA' });
+          }
+        }
+        // cabeceras: detras de nuestro arco (Argentina) y del arco lejano (Brasil)
+        this.addMesh(new THREE.BoxGeometry(endW, h, rd), standMat, 0, h / 2, NZ + off);
+        this.addMesh(new THREE.BoxGeometry(endW, h, rd), standMat, 0, h / 2, FZ - off);
+        for (let x = -SX + 0.6; x < SX - 0.6; x += S.SEAT_GAP) {
+          if (Math.random() >= S.EMPTY_SEATS)
+            seats.push({ x: x + rand(-0.12, 0.12), y: h, z: NZ + off + rand(-0.1, 0.1), side: 'ARG' });
+          if (Math.random() >= S.EMPTY_SEATS)
+            seats.push({ x: x + rand(-0.12, 0.12), y: h, z: FZ - off + rand(-0.1, 0.1), side: 'BRA' });
+        }
+      }
+
+      // --- paredes traseras y techo ---
+      const roofY = topH + 5, wallH = roofY + 0.5;
+      const roofMat = new THREE.MeshLambertMaterial({ color: '#232838', side: THREE.DoubleSide });
+      const stripMat = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
+      const roofDepth = depth * 0.75;
+      for (const sg of [-1, 1]) {
+        this.addMesh(new THREE.BoxGeometry(0.6, wallH, sideLen), wallMat, sg * (SX + depth + 0.3), wallH / 2, sideMid);
+        const rf = this.addMesh(new THREE.BoxGeometry(roofDepth, 0.4, sideLen), roofMat, sg * (SX + depth - roofDepth / 2), roofY, sideMid);
+        rf.rotation.z = sg * 0.06;
+        // tira de luces bajo el borde del techo
+        this.addMesh(new THREE.BoxGeometry(0.3, 0.15, sideLen - 4), stripMat, sg * (SX + depth - roofDepth + 0.3), roofY - 0.45, sideMid);
+      }
+      for (const [zWall, zRoof, zStrip] of [
+        [NZ + depth + 0.3, NZ + depth - roofDepth / 2, NZ + depth - roofDepth + 0.3],
+        [FZ - depth - 0.3, FZ - depth + roofDepth / 2, FZ - depth + roofDepth - 0.3]]) {
+        this.addMesh(new THREE.BoxGeometry(endW + 2 * depth, wallH, 0.6), wallMat, 0, wallH / 2, zWall);
+        this.addMesh(new THREE.BoxGeometry(endW, 0.4, roofDepth), roofMat, 0, roofY, zRoof);
+        this.addMesh(new THREE.BoxGeometry(endW - 4, 0.15, 0.3), stripMat, 0, roofY - 0.45, zStrip);
+      }
+
+      // --- torres de iluminacion en las 4 esquinas ---
+      const towerMat = new THREE.MeshLambertMaterial({ color: '#3a3f50' });
+      const lampMat = new THREE.MeshBasicMaterial({ color: '#fffbe8' });
+      const glowMat = new THREE.SpriteMaterial({ map: this.glowTexture(), color: '#fff7d6',
+        blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+      const TX = SX + depth + 6, TH = roofY + 16;
+      for (const tx of [-TX, TX]) for (const tz of [sideZ1 + 4, sideZ2 - 4]) {
+        this.addMesh(new THREE.CylinderGeometry(0.5, 0.8, TH, 8), towerMat, tx, TH / 2, tz);
+        const head = this.addMesh(new THREE.BoxGeometry(7, 4, 0.6), lampMat, tx, TH + 1, tz);
+        head.lookAt(0, 0, -CONFIG.FIELD_L / 2);
+        const glow = new THREE.Sprite(glowMat);
+        glow.position.set(tx, TH + 1, tz); glow.scale.set(22, 22, 1);
+        this.el.object3D.add(glow);
+      }
+
+      // --- banderas gigantes (tifos) sobre las tribunas ---
+      const flagMat = { ARG: new THREE.MeshLambertMaterial({ map: this.flagTexture('ARG'), side: THREE.DoubleSide }),
+                        BRA: new THREE.MeshLambertMaterial({ map: this.flagTexture('BRA'), side: THREE.DoubleSide }) };
+      const flagGeo = new THREE.PlaneGeometry(12, 7.5);
+      const fd = depth * 0.45, fy = F + (fd / rd) * rh + 0.9;
+      const tifo = (kind, x, z, faceYaw) => {
+        const m = new THREE.Mesh(flagGeo, flagMat[kind]);
+        m.position.set(x, fy, z); m.rotation.order = 'YXZ';
+        m.rotation.y = faceYaw; m.rotation.x = -(Math.PI / 2 - slope);   // apoyada sobre la tribuna
+        this.el.object3D.add(m);
+      };
+      for (const z of [-18, -52, -86]) {
+        tifo('ARG', SX + fd, z, -Math.PI / 2);
+        tifo('BRA', -(SX + fd), z, Math.PI / 2);
+      }
+      tifo('ARG', 0, NZ + fd, Math.PI);                     // detras de nuestro arco (lo ve el pateador)
+      tifo('ARG', -22, NZ + fd, Math.PI); tifo('ARG', 22, NZ + fd, Math.PI);
+      tifo('BRA', -22, FZ - fd, 0); tifo('BRA', 0, FZ - fd, 0); tifo('BRA', 22, FZ - fd, 0);
+
+      this.buildCrowd(seats);
+      this.stadiumTop = { roofY, depth };
+    },
+
+    // hinchada: miles de hinchas con InstancedMesh (una sola llamada de dibujo por equipo)
+    buildCrowd(seats) {
+      const geo = new THREE.BoxGeometry(0.48, 0.72, 0.34);
+      geo.translate(0, 0.36, 0);
+      const PAL = { ARG: ['#75aadb', '#75aadb', '#ffffff', '#ffffff', '#1d3b6e'],
+                    BRA: ['#ffdf00', '#ffdf00', '#009c3b', '#009c3b', '#002776'] };
+      this.crowd = {};
+      const col = new THREE.Color();
+      for (const side of ['ARG', 'BRA']) {
+        const list = seats.filter(s => s.side === side);
+        const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), list.length);
+        const data = new Float32Array(list.length * 4);
+        list.forEach((s, i) => {
+          this.mat4.makeTranslation(s.x, s.y, s.z);
+          mesh.setMatrixAt(i, this.mat4);
+          col.set(pick(PAL[side])).multiplyScalar(rand(0.75, 1.0));
+          mesh.setColorAt(i, col);
+          data[i * 4] = s.x; data[i * 4 + 1] = s.y; data[i * 4 + 2] = s.z; data[i * 4 + 3] = Math.random() * 6;
+        });
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.frustumCulled = false;
+        this.el.object3D.add(mesh);
+        this.crowd[side] = { mesh, data, n: list.length, dirty: false };
+      }
+      this.crowdJump = { BRA: 0, ARG: 0 };
+      this.crowdCount = seats.length;
+    },
+
+    updateCrowd(time, dt) {
+      for (const side of ['BRA', 'ARG']) {
+        const c = this.crowd[side], d = c.data;
+        if (this.crowdJump[side] > 0) {
+          this.crowdJump[side] -= dt;
+          for (let i = 0; i < c.n; i++) {
+            const o = i * 4;
+            this.mat4.makeTranslation(d[o], d[o + 1] + Math.abs(Math.sin(time / 120 + d[o + 3])) * 0.45, d[o + 2]);
+            c.mesh.setMatrixAt(i, this.mat4);
+          }
+          c.mesh.instanceMatrix.needsUpdate = true; c.dirty = true;
+        } else if (c.dirty) {
+          for (let i = 0; i < c.n; i++) {
+            const o = i * 4;
+            this.mat4.makeTranslation(d[o], d[o + 1], d[o + 2]);
+            c.mesh.setMatrixAt(i, this.mat4);
+          }
+          c.mesh.instanceMatrix.needsUpdate = true; c.dirty = false;
+        }
+      }
+    },
+
+    buildSky() {
+      // estrellas
+      const n = 1400, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const th = Math.random() * Math.PI * 2, ph = Math.acos(rand(0.12, 1)), r = 650;
+        pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+        pos[i * 3 + 1] = r * Math.cos(ph);
+        pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th) - CONFIG.FIELD_L / 2;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#dfe8ff', size: 1.6, sizeAttenuation: false }));
+      stars.frustumCulled = false;
+      this.el.object3D.add(stars);
+      // laser de la mano derecha para apuntar en VR
+      const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+      const mkLaser = () => {
+        const g2 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+        const l = new THREE.Line(g2, new THREE.LineBasicMaterial({ color: 0xffdf00 }));
+        l.visible = false; l.frustumCulled = false; this.el.object3D.add(l); return l;
+      };
+      this.laserL = mkLaser(); this.laserR = mkLaser();
+      // esfera negra alrededor de la cabeza para los fundidos
+      this.fadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false }));
+      this.fadeMesh.renderOrder = 998; this.fadeMesh.visible = false; this.fadeMesh.frustumCulled = false;
+      this.el.object3D.add(this.fadeMesh);
+    },
+
+    /* =========================================================
+       v9: HUD
+       - En la compu: marcador y mensajes en HTML (letra real del navegador = siempre nitido).
+       - En el casco: paneles 3D dibujados con canvas, sin mipmaps (no se ven borrosos),
+         con el marcador arriba y el mensaje justo debajo, sin superponerse.
+       ========================================================= */
+    makePanel(w, h, cw, ch, overlay = true, world = false) {
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const tex = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      if (world) {                                 // v15: carteles en el mundo: mipmaps + anisotropia = sin titileo a distancia
+        tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+      } else {
+        tex.generateMipmaps = false;               // sin mipmaps: el texto no se "lava"
+        tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+      }
+      try { tex.anisotropy = this.el.renderer.capabilities.getMaxAnisotropy(); } catch (e) { }
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+        depthTest: !overlay, depthWrite: !overlay });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      if (overlay) mesh.renderOrder = 999;
+      mesh.frustumCulled = false;
+      return { c, g: c.getContext('2d'), tex, mesh, w, h };
+    },
+
+    roundRect(g, x, y, w, h, r) {
+      g.beginPath();
+      g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+    },
+
+    panelBg(P, accent) {
+      const g = P.g, W = P.c.width, H = P.c.height;
+      g.clearRect(0, 0, W, H);
+      this.roundRect(g, 4, 4, W - 8, H - 8, 26);
+      g.fillStyle = 'rgba(6, 12, 30, 0.9)'; g.fill();
+      g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,0.2)'; g.stroke();
+      if (accent) { g.fillStyle = accent; this.roundRect(g, 4, 4, 16, H - 8, 8); g.fill(); }
+    },
+
+    buildHud() {
+      // --- casco (3D) ---
+      this.hud = new THREE.Group();
+      this.el.object3D.add(this.hud);
+      this.scorePanel = this.makePanel(0.72, 0.2, 1024, 284, false, true);
+      this.topPanel = this.makePanel(0.86, 0.16, 1024, 190, false, true);
+      this.powerPanel = this.makePanel(0.6, 0.11, 768, 141, false, true);
+      this.tipPanel = this.makePanel(0.82, 0.13, 1024, 162, false, true);
+      this.fpsPanel = this.makePanel(0.22, 0.08, 256, 93, false, true);
+      this.hud.add(this.scorePanel.mesh, this.topPanel.mesh, this.powerPanel.mesh, this.tipPanel.mesh, this.fpsPanel.mesh);
+      this.fpsPanel.mesh.position.set(0.5, 0.31, 0);   // al lado del marcador
+      this.fpsPanel.mesh.visible = CONFIG.SHOW_FPS;
+      this.tipPanel.mesh.position.set(0, -0.27, 0);    // mismo lugar que la barra (nunca estan a la vez)
+      this.tipPanel.mesh.visible = false;
+      // posiciones fijas dentro del campo de vision comodo (a 1,3 m de los ojos)
+      this.scorePanel.mesh.position.set(0, 0.31, 0);   // arriba
+      this.topPanel.mesh.position.set(0, 0.10, 0);     // debajo del marcador (no se tocan)
+      this.powerPanel.mesh.position.set(0, -0.27, 0);  // abajo
+      this.powerPanel.mesh.visible = false;
+      this.topPanel.mesh.visible = false;
+      this.hud.visible = false;
+      this.hudReady = false;
+      // cartel de reglas en el mundo (para el casco, antes de empezar y al terminar)
+      this.rulesPanel = this.makePanel(2.2, 2.277, 1024, 1060, false, true);
+      this.rulesPanel.mesh.position.set(0, 1.55, -2.6);
+      this.rulesPanel.mesh.visible = false;
+      this.el.object3D.add(this.rulesPanel.mesh);
+      // --- compu (HTML) ---
+      const $ = id => document.getElementById(id);
+      this.dom = { hud: $('hud'), score: $('sbScore'), mA: $('mA'), mB: $('mB'), msg: $('hmsg'),
+                   l1: $('hmsgL1'), l2: $('hmsgL2'), pow: $('hpow'), powFill: $('hpowFill'), risk: $('hpowRisk'), endBtn: $('endBtn'),
+                   pauseBtn: $('pauseBtn'), ctrl: $('ctrlBtns'), tip: $('htip'), fps: $('hfps') };
+      if (this.dom.risk) this.dom.risk.style.left = `${CONFIG.HIGH_POWER * 100}%`;
+      this.lastResult = '';
+      this.drawRules('');
+      this.drawScore();
+    },
+
+    // v12: ayuda breve (abajo, chica, se va sola y se oculta cuando sale el remate)
+    showTip(text, secs) {
+      this.tipT = secs;
+      if (this.dom.tip) { this.dom.tip.textContent = text; this.dom.tip.style.display = 'block'; }
+      const P = this.tipPanel; this.panelBg(P, '#ffdf00');
+      const g = P.g, W = P.c.width, H = P.c.height;
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '36px system-ui, Arial, sans-serif'; g.fillStyle = '#ffffff';
+      // hasta dos lineas, sin achicar la letra
+      const words = text.split(' '), lines = ['']; 
+      for (const w of words) {
+        const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w;
+        if (g.measureText(t).width > W - 90 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t;
+      }
+      const shown = lines.slice(0, 2), lh = 46, y0 = H / 2 - (shown.length - 1) * lh / 2;
+      shown.forEach((l, i) => g.fillText(l, W / 2 + 8, y0 + i * lh, W - 70));
+      P.tex.needsUpdate = true; P.mesh.visible = true;
+    },
+
+    hideTip() {
+      this.tipT = 0;
+      if (this.dom.tip) this.dom.tip.style.display = 'none';
+      this.tipPanel.mesh.visible = false;
+    },
+
+    showPower(v) {
+      if (v) this.hideTip();
+      this.powerPanel.mesh.visible = v;
+      if (this.dom.pow) this.dom.pow.style.display = v ? 'block' : 'none';
+    },
+
+    drawTop(text, color) {
+      // HTML
+      const d = this.dom;
+      if (d.msg) {
+        if (!text) d.msg.style.display = 'none';
+        else {
+          const lines = text.split('\n');
+          d.msg.style.display = 'block'; d.msg.style.borderLeftColor = color;
+          d.l1.textContent = lines[0]; d.l1.style.color = color;
+          d.l2.textContent = lines.slice(1).join('  '); d.l2.style.display = lines.length > 1 ? 'block' : 'none';
+        }
+      }
+      // casco
+      const P = this.topPanel;
+      if (!text) { P.mesh.visible = false; return; }
+      P.mesh.visible = true;
+      this.panelBg(P, color);
+      const g = P.g, W = P.c.width, H = P.c.height;
+      const lines = text.split('\n');
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (lines.length === 1) {
+        g.font = 'bold 80px system-ui, Arial, sans-serif'; g.fillStyle = color;
+        g.fillText(lines[0], W / 2 + 8, H / 2, W - 70);
+      } else {
+        g.font = 'bold 68px system-ui, Arial, sans-serif'; g.fillStyle = color;
+        g.fillText(lines[0], W / 2 + 8, H * 0.35, W - 70);
+        g.font = '44px system-ui, Arial, sans-serif'; g.fillStyle = '#e8eefc';
+        g.fillText(lines.slice(1).join('  '), W / 2 + 8, H * 0.75, W - 70);
+      }
+      P.tex.needsUpdate = true;
+    },
+
+    drawMark(g, x, y, kind, s = 1) {
+      g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 10 * s;
+      if (kind === 'ok') {
+        g.strokeStyle = '#3fd16a'; g.beginPath();
+        g.moveTo(x - 15 * s, y + 1 * s); g.lineTo(x - 4 * s, y + 14 * s); g.lineTo(x + 18 * s, y - 15 * s); g.stroke();
+      } else if (kind === 'x') {
+        g.strokeStyle = '#ff5a4f'; g.beginPath();
+        g.moveTo(x - 14 * s, y - 14 * s); g.lineTo(x + 14 * s, y + 14 * s);
+        g.moveTo(x + 14 * s, y - 14 * s); g.lineTo(x - 14 * s, y + 14 * s); g.stroke();
+      } else {
+        g.lineWidth = 4 * s; g.strokeStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.arc(x, y, 13 * s, 0, Math.PI * 2); g.stroke();
+      }
+    },
+
+    drawScore() {
+      const ga = this.arg.filter(Boolean).length, gb = this.bra.filter(Boolean).length;
+      const n = Math.max(CONFIG.ROUNDS, this.arg.length, this.bra.length);
+      // HTML
+      const d = this.dom;
+      if (d.score) {
+        d.score.textContent = `${ga} - ${gb}`;
+        const marks = arr => Array.from({ length: n }, (_, i) =>
+          i < arr.length ? (arr[i] ? '<span class="mk-ok">✓</span>' : '<span class="mk-x">✗</span>') : '<span class="mk-p">○</span>').join('');
+        d.mA.innerHTML = marks(this.arg); d.mB.innerHTML = marks(this.bra);
+      }
+      // casco
+      const P = this.scorePanel; this.panelBg(P, null);
+      const g = P.g, W = P.c.width;
+      g.textBaseline = 'middle'; g.textAlign = 'center';
+      g.font = 'bold 84px system-ui, Arial, sans-serif';
+      g.fillStyle = '#75aadb'; g.fillText('ARG', W * 0.2, 88);
+      g.fillStyle = '#ffffff'; g.font = 'bold 100px system-ui, Arial, sans-serif'; g.fillText(`${ga} - ${gb}`, W * 0.5, 90);
+      g.font = 'bold 84px system-ui, Arial, sans-serif';
+      g.fillStyle = '#ffdf00'; g.fillText('BRA', W * 0.8, 88);
+      // linea divisoria
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(40, 160, W - 80, 3);
+      const half = W / 2, step = Math.min(78, (half - 80) / n), s = Math.min(1.25, step / 60);
+      const row = (arr, cx) => {
+        const x0 = cx - step * n / 2;
+        for (let i = 0; i < n; i++) this.drawMark(g, x0 + step * (i + 0.5), 222, i < arr.length ? (arr[i] ? 'ok' : 'x') : 'pend', s);
+      };
+      row(this.arg, W * 0.25); row(this.bra, W * 0.75);
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(half - 1, 178, 3, 88);
+      P.tex.needsUpdate = true;
+    },
+
+    drawPower(p, warn = false) {
+      const col = p < 0.4 ? '#75aadb' : p < CONFIG.HIGH_POWER ? '#3fd16a' : '#ff5a4f';
+      this.powerCol = col;
+      // HTML
+      if (this.dom.powFill) { this.dom.powFill.style.width = `${Math.round(p * 100)}%`; this.dom.powFill.style.background = col; }
+      if (this.dom.pow) this.dom.pow.style.borderColor = warn ? '#ff5a4f' : 'rgba(255,255,255,0.2)';
+      if (this.dom.pow) this.dom.pow.style.boxShadow = warn ? '0 0 0 3px #ff5a4f' : '';
+      // casco
+      const P = this.powerPanel; this.panelBg(P, null);
+      if (warn) { P.g.lineWidth = 10; P.g.strokeStyle = '#ff5a4f'; this.roundRect(P.g, 6, 6, P.c.width - 12, P.c.height - 12, 24); P.g.stroke(); }
+      const g = P.g, W = P.c.width;
+      g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.font = 'bold 36px system-ui, Arial, sans-serif'; g.fillStyle = '#ffffff';
+      g.fillText('POTENCIA', 34, 36);
+      g.textAlign = 'right'; g.fillStyle = '#9cc6ec'; g.fillText('suave', W * 0.62, 36);
+      g.fillStyle = '#ff8a80'; g.fillText('fuerte', W - 34, 36);
+      const bx = 34, by = 68, bw = W - 68, bh = 46;
+      g.fillStyle = '#1b2440'; this.roundRect(g, bx, by, bw, bh, 12); g.fill();
+      g.fillStyle = col; this.roundRect(g, bx, by, Math.max(24, bw * p), bh, 12); g.fill();
+      g.fillStyle = '#ff5a4f'; g.fillRect(bx + bw * CONFIG.HIGH_POWER - 3, by - 8, 6, bh + 16);
+      P.tex.needsUpdate = true;
+    },
+
+    wrap(g, text, x, y, maxW, lh) {
+      const words = text.split(' '); let line = '';
+      for (const w of words) {
+        const t = line ? line + ' ' + w : w;
+        if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; }
+        else line = t;
+      }
+      if (line) { g.fillText(line, x, y); y += lh; }
+      return y;
+    },
+
+    // v16: titulo dorado con borde blanco (se distingue del fondo)
+    goldTitle(g, text, x, y, size, maxW) {
+      g.save();
+      g.font = `900 ${size}px system-ui, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top';
+      g.lineJoin = 'round'; g.lineWidth = Math.round(size * 0.16); g.strokeStyle = '#ffffff';
+      g.strokeText(text, x, y, maxW);
+      const grd = g.createLinearGradient(0, y, 0, y + size);
+      grd.addColorStop(0, '#ffe68a'); grd.addColorStop(0.5, '#f6b40e'); grd.addColorStop(1, '#c98a00');
+      g.fillStyle = grd; g.fillText(text, x, y, maxW);
+      g.restore();
+    },
+
+    // cartel de reglas + menu de opciones (se elige apuntando con el laser y el gatillo)
+    drawRules(result) {
+      this.lastResult = result;
+      const P = this.rulesPanel; this.panelBg(P, '#75aadb');
+      const g = P.g, W = P.c.width;
+      g.textBaseline = 'top'; g.textAlign = 'center';
+      if (result) {
+        g.font = 'bold 44px system-ui, Arial, sans-serif'; g.fillStyle = '#75aadb'; g.fillText(result, W / 2, 24, W - 80);
+      } else this.goldTitle(g, 'CORONADOS DE GLORIA', W / 2, 18, 56, W - 80);
+      const more = this.menuPage === 'more';
+      g.textAlign = 'left'; g.font = more ? '27px system-ui, Arial, sans-serif' : '27px system-ui, Arial, sans-serif';
+      let y = 98;
+      if (more) {
+        g.textAlign = 'center'; g.font = 'bold 32px system-ui, Arial, sans-serif'; g.fillStyle = '#ffdf00';
+        g.fillText('Más reglas', W / 2, y); y += 56; g.textAlign = 'left'; g.font = '27px system-ui, Arial, sans-serif';
+      }
+      for (const r of (more ? rulesMoreVR : rulesVR)(this.opts)) { g.fillStyle = '#ffdf00'; g.fillText('•', 44, y); g.fillStyle = '#e8eefc'; y = this.wrap(g, r, 72, y, W - 116, 34) + 10; }
+      // opciones
+      const hov = new Set([this.menuHover.left, this.menuHover.right]);
+      const btns = [];
+      const button = (id, x, y0, w, h, label, on, opt, val, big) => {
+        const hover = hov.has(id);
+        g.fillStyle = on ? '#75aadb' : (hover ? 'rgba(117,170,219,0.25)' : 'rgba(255,255,255,0.06)');
+        this.roundRect(g, x, y0, w, h, 14); g.fill();
+        g.lineWidth = hover ? 6 : 3; g.strokeStyle = hover ? '#ffdf00' : '#75aadb'; g.stroke();
+        g.fillStyle = on ? '#10203a' : '#ffffff';
+        g.font = `bold ${big ? 40 : 28}px system-ui, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(label, x + w / 2, y0 + h / 2 + 1, w - 20);
+        btns.push({ id, x, y: y0, w, h, opt, val });
+      };
+      const rows = [
+        ['Dificultad', 'diff', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']]],
+        ['Empezar', 'first', [['keep', 'Atajando'], ['kick', 'Pateando']]],
+        ['Práctica', 'practice', [['yes', 'Con práctica'], ['no', 'Sin práctica']]],
+        ['Carrera', 'comfort', [['normal', 'Con carrera'], ['comfort', 'Sin carrera']]],
+        ['Mano', 'hand', [['right', 'Diestro'], ['left', 'Zurdo']]],
+        ['Postura', 'stance', [['stand', 'De pie'], ['sit', 'Sentado']]]
+      ];
+      if (more) {                                          // pagina "mas reglas": solo el boton para volver
+        button('back', 312, P.c.height - 170, 400, 84, 'VOLVER', false, null, null, true);
+        this.menuButtons = btns; P.tex.needsUpdate = true; return;
+      }
+      let ry = Math.max(y + 8, 420);
+      for (const [label, key, vals] of rows) {
+        g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = 'bold 28px system-ui, Arial, sans-serif'; g.fillStyle = '#e8eefc';
+        g.fillText(label, 50, ry + 28);
+        const x0 = 290, total = 690, gap = 20, w = (total - gap * (vals.length - 1)) / vals.length;
+        vals.forEach(([val, txt], i) => button(`${key}:${val}`, x0 + i * (w + gap), ry, w, 56, txt, this.opts[key] === val, key, val));
+        ry += 70;
+      }
+      button('more', 60, ry + 8, 300, 84, 'Más reglas', false, null, null, false);
+      button('play', 400, ry + 8, 440, 84, result ? 'REVANCHA' : 'JUGAR', false, null, null, true);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '23px system-ui, Arial, sans-serif'; g.fillStyle = 'rgba(232,238,252,0.8)';
+      g.fillText('Apuntá con el láser y apretá el gatillo  ·  A/X: recentrarte  ·  B/Y: pausa', W / 2, Math.min(ry + 124, P.c.height - 26), W - 60);
+      this.menuButtons = btns;
+      P.tex.needsUpdate = true;
+    },
+
+    // el HUD 3D sigue la cabeza con un poquito de retraso (recomendacion del libro: "HUD motion lag")
+    updateHud(dt) {
+      this.hud.visible = this.inVR;
+      if (this.dom.hud) this.dom.hud.style.display = this.inVR ? 'none' : 'block';
+      if (this.inVR) {
+        // v15: la interfaz vive en el estadio (no sigue la cabeza = no marea y no "se pega" a la cara).
+        // Atajando: arriba del area, mirando al arquero. Pateando: a mitad de camino, por encima del arco.
+        const h = this.hud, kick = this.kickView;
+        h.position.set(0, CONFIG.UI_Y, kick ? CONFIG.UI_Z_KICK : CONFIG.UI_Z_KEEP);
+        h.rotation.set(0, kick ? Math.PI : 0, 0);
+        h.scale.setScalar(CONFIG.UI_SCALE);
+      }
+      // cartel de reglas solo en el casco, con el juego detenido
+      this.rulesPanel.mesh.visible = this.inVR && !this.kickView && (this.state === 'idle' || this.state === 'ended');
+    },
+
+    /* =========================================================
+       v9: VIBRACION de los controles (mano 'left', 'right' o 'both')
+       ========================================================= */
+    pulse(hand, intensity, ms) {
+      if (!this.inVR) return;
+      let session = null;
+      try { session = this.el.renderer.xr.getSession(); } catch (e) { }
+      if (!session) return;
+      for (const src of session.inputSources) {
+        if (hand !== 'both' && src.handedness !== hand) continue;
+        const gp = src.gamepad; if (!gp) continue;
+        try {
+          const act = gp.hapticActuators && gp.hapticActuators[0];
+          if (act && act.pulse) act.pulse(intensity, ms);
+          else if (gp.vibrationActuator && gp.vibrationActuator.playEffect)
+            gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: intensity, weakMagnitude: intensity });
+        } catch (e) { }
+      }
+    },
+
+    /* =========================================================
+       v9: DE PIE / SENTADO
+       Sentado: se sube la vista a la altura de una persona parada y los guantes
+       llegan mas abajo (y son un poco mas grandes) para poder atajar tiros bajos.
+       ========================================================= */
+    applyStance() {
+      this.heightOff = 0;
+      if (this.inVR && this.stance === 'sit') {
+        this.headInRig(this.headLocal);
+        this.heightOff = clamp(CONFIG.SEATED_EYE - this.headLocal.y, 0, 1.0);
+      }
+      this.rig.object3D.position.y = this.heightOff;
+      const k = this.stance === 'sit' ? CONFIG.SEATED_GLOVE_R / CONFIG.GLOVE_R : 1;
+      this.vrL.object3D.scale.setScalar(k); this.vrR.object3D.scale.setScalar(k);
+      this.drawRules(this.lastResult || '');
+      this.syncOptButtons();
+    },
+
+    // sentado: el guante se estira hacia abajo respecto de la cabeza
+    updateSeatedReach() {
+      const on = this.inVR && this.stance === 'sit' && !this.kickView;
+      if (!on) {
+        if (this.reachOn) {
+          this.vrL.object3D.position.set(0, 0, 0); this.vrR.object3D.position.set(0, 0, 0); this.reachOn = false;
+          for (const hand of [this.handL, this.handR]) { const m = hand.getObject3D && hand.getObject3D('mesh'); if (m) m.visible = true; }
+        }
+        return;
+      }
+      this.reachOn = true;
+      // se trabaja en coordenadas del rig: x = de palo a palo, y = altura
+      const rig = this.rig.object3D;
+      this.headInRig(this.tmp);
+      for (const [hand, glove] of [[this.handL, this.vrL], [this.handR, this.vrR]]) {
+        const mesh = hand.getObject3D && hand.getObject3D('mesh');
+        if (mesh) mesh.visible = false;             // sentado se ve solo el guante (la mano "real" confundiria)
+        hand.object3D.getWorldPosition(this.tmp2);
+        rig.worldToLocal(this.tmp2);
+        // costado: cerca del cuerpo es preciso, bien estirado llega al palo
+        const dx = this.tmp2.x - this.tmp.x, ax = Math.min(Math.abs(dx), CONFIG.SEATED_LAT_R);
+        this.tmp2.x = this.tmp.x + dx * (CONFIG.SEATED_LAT_A + CONFIG.SEATED_LAT_B * ax / CONFIG.SEATED_LAT_R);
+        // altura: el brazo se estira hacia abajo y hacia arriba
+        this.tmp2.y = this.tmp.y + (this.tmp2.y - this.tmp.y) * CONFIG.SEATED_REACH;
+        rig.localToWorld(this.tmp2);
+        glove.object3D.position.copy(hand.object3D.worldToLocal(this.tmp2));
+      }
+    },
+
+
+    /* ---------- Flujo de la tanda ---------- */
+    schedule(sec, fn) { this.timers.push({ t: sec, fn }); },
+
+    startMatch() {
+      this.initAudio();
+      this.timers = [];
+      this.bra = []; this.arg = [];
+      this.overlay.style.display = 'none';
+      if (this.kickView) this.exitKickerView();
+      this.laserL.visible = this.laserR.visible = false; this.menuRaysOn = false;
+      this.holding = false; this.holdT = 0; this.fadeTarget = 0;
+      this.paused = false; this.setPausedUI(false);
+      this.updateScore();
+      if (this.inVR) this.recenter();
+      // v12: practica opcional (un penal atajando y uno pateando que no cuentan)
+      this.practice = this.opts.practice === 'yes';
+      this.practiceLeft = 2;                          // practica: un penal de cada lado
+      this.startFirst();
+    },
+
+    nextBrazilKick() {
+      this.state = 'prep';
+      const n = this.bra.length + 1;
+      this.resetBall();
+      this.kicker.object3D.position.set(-1.0, 0, CONFIG.SPOT_Z - 2);
+      this.msg(this.practice ? 'Práctica · Patea Brasil\nEste penal no cuenta'
+             : n > CONFIG.ROUNDS ? 'Muerte súbita · Patea Brasil' : `Penal ${n} · Patea Brasil`, '#ffdf00');
+      if (this.practice || this.bra.length < CONFIG.TIP_KICKS) this.showTip(this.keeperTip(), 6);
+      this.schedule(this.D().prep, () => { this.whistle(); this.state = 'runup'; this.runT = 0; });
+    },
+
+    resetBall() {
+      this.ball.object3D.position.set(0, CONFIG.BALL_R, CONFIG.SPOT_Z);
+      this.ball.object3D.rotation.set(0, 0, 0);
+      this.vel.set(0, 0, 0);
+      this.resolved = false; this.goalScored = false;
+    },
+
+    // v7: tiro con potencia + desvio, comun a los dos equipos
+    shotFrom(p, ax, ay) {
+      const dPost = CONFIG.GOAL_W / 2 - Math.abs(ax), dBar = CONFIG.GOAL_H - ay;
+      const edge = clamp(1 - Math.min(dPost, dBar) / CONFIG.EDGE_ZONE, 0, 1);
+      const mul = this.kickView ? (this.D().spreadMul || 1) : 1;   // facil: tus tiros se desvian menos
+      const spread = (CONFIG.SPREAD_BASE + CONFIG.SPREAD_POWER * p + CONFIG.SPREAD_EDGE * p * p * edge) * mul;
+      const fx = ax + gauss() * spread;
+      const fy = Math.max(CONFIG.BALL_R, ay + gauss() * spread * 0.8 + Math.max(0, p - CONFIG.HIGH_POWER) * 1.2);
+      this.target.set(fx, fy, 0);
+    },
+
+    // donde termina la pelota: adentro, palo, travesano o afuera
+    classify(fx, fy) {
+      const R = CONFIG.BALL_R, PX = CONFIG.POST_X, PR = CONFIG.POST_R, BY = CONFIG.BAR_Y, ax = Math.abs(fx);
+      const inX = ax < PX - PR - R, inY = fy < BY - PR - R;
+      if (inX && inY) return 'in';
+      if (!inX && ax < PX + PR + R && fy < BY + PR) return 'post';
+      if (inX && !inY && fy < BY + PR + R) return 'bar';
+      return 'out';
+    },
+
+    // v15: lo mas alto que patea Brasil = donde llega la mano con el brazo estirado (nadie tiene que saltar)
+    shotCap() {
+      if (!this.inVR || this.stance === 'sit') return CONFIG.SHOT_MAX_Y;     // sentado: vista y alcance ya ajustados
+      return clamp(this.eyeH * CONFIG.REACH_FACTOR, 1.0, CONFIG.SHOT_MAX_Y);
+    },
+
+    // v16: si el tiro va a terminar cerca de los ojos del arquero, lo baja al pecho (o lo corre al costado)
+    avoidFace() {
+      let hx, hy;
+      if (this.inVR) { this.el.camera.getWorldPosition(this.tmp2); hx = this.tmp2.x; hy = this.tmp2.y; }
+      else { hx = this.keeperX; hy = 1.68; }
+      const S = CONFIG.FACE_SAFE, dx = this.target.x - hx, dy = this.target.y - hy;
+      if (Math.hypot(dx, dy) >= S) return;
+      const chest = hy - S - 0.05;
+      if (chest >= 0.35) this.target.y = Math.min(this.target.y, chest);     // al pecho
+      else this.target.x = hx + (dx >= 0 ? 1 : -1) * (S + 0.05);           // persona muy baja: al costado
+    },
+
+    // Brasil patea: la potencia es secreta, pero cambia la velocidad y el riesgo de errar
+    kick() {
+      const p = this.braPower = rand(0.15, 1);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const ax = Math.random() < this.D().braCorner ? side * rand(2.3, 3.45) : side * rand(0, 2.3);
+      const top = this.shotCap(), mid = Math.min(1.3, top * 0.6);
+      const ay = Math.random() < 0.6 ? rand(0.3, mid) : rand(mid, top);
+      this.from.copy(this.ball.object3D.position);
+      this.shotFrom(p, ax, ay);
+      if (this.target.y > top) this.target.y = top;   // el desvio tampoco la manda mas alto que tu alcance
+      this.avoidFace();                               // v16: nunca a la cabeza del arquero
+      this.arcH = lerp(0.55, 0.08, p);
+      this.dur = lerp(CONFIG.BRA_DUR_SOFT, CONFIG.BRA_DUR_HARD, p) * this.D().braDur;
+      this.hideTip();                                   // la ayuda nunca tapa la pelota
+      this.flightT = 0;
+      this.state = 'flight';
+      this.msg('', '#fff');
+      this.thump();
+    },
+
+    checkSave() {
+      const bp = this.ball.object3D.position;
+      const gr = ((this.inVR && this.stance === 'sit') ? CONFIG.SEATED_GLOVE_R : CONFIG.GLOVE_R) + (this.D().gloveBonus || 0);
+      const hitR = gr + CONFIG.BALL_R;
+      const gloves = this.inVR ? [[this.vrL, 'left'], [this.vrR, 'right']] : [[this.deskL, 'left'], [this.deskR, 'right']];
+      for (const [g, hand] of gloves) {
+        g.object3D.getWorldPosition(this.tmp);
+        if (this.segDist(this.tmp, this.prev, bp) < hitR) return hand;
+      }
+      let hx, hy, hz;
+      if (this.inVR) {
+        this.el.camera.getWorldPosition(this.tmp2);
+        hx = this.tmp2.x; hy = this.tmp2.y; hz = this.tmp2.z;
+      } else { hx = this.keeperX; hy = 1.68; hz = CONFIG.KEEPER_Z; }
+      this.tmp.set(hx, hy, hz);
+      if (this.tmp.distanceTo(bp) < 0.16 + CONFIG.BALL_R) return 'both';
+      this.tmp.set(hx, 0.35, hz); this.tmp2.set(hx, Math.max(0.4, hy - 0.3), hz);
+      if (this.segDist(bp, this.tmp, this.tmp2) < 0.22 + CONFIG.BALL_R) return 'both';
+      return null;
+    },
+
+    segDist(p, a, b) {
+      this.ab.subVectors(b, a);
+      const l2 = this.ab.lengthSq();
+      let t = l2 > 0 ? this.ap.subVectors(p, a).dot(this.ab) / l2 : 0;
+      t = clamp(t, 0, 1);
+      this.cp.copy(a).addScaledVector(this.ab, t);
+      return this.cp.distanceTo(p);
+    },
+
+    onSave(hand) {
+      this.resolved = true;
+      this.pulse(hand || 'both', 1.0, 140);          // v9: vibra fuerte la mano que atajo
+      this.record('bra', false);
+      this.vel.set(rand(-3, 3), rand(2, 4), -rand(4, 7));
+      this.state = 'after';
+      this.msg('¡ATAJASTE!', '#75aadb');
+      this.celebrate('ARG'); this.groan('BRA'); this.crowdJump.ARG = 2;
+      this.updateScore();
+      this.schedule(2.0, () => this.afterBrazil());
+    },
+
+    onCross() {
+      this.resolved = true;
+      const res = this.classify(this.target.x, this.target.y);
+      this.vel.subVectors(this.target, this.from).divideScalar(this.dur);
+      this.vel.y += -4 * this.arcH / this.dur;
+      if (res === 'in') {
+        this.goalScored = true; this.record('bra', true);
+        this.msg('Gol de Brasil', '#ffdf00'); this.crowdJump.BRA = 2; this.celebrate('BRA'); this.groan('ARG');
+        this.pulse('both', 0.2, 80);
+      } else {
+        this.record('bra', false);
+        this.crowdJump.ARG = 2; this.celebrate('ARG'); this.groan('BRA');
+        if (res === 'post' || res === 'bar') this.clang();
+        if (res === 'post') { this.pulse('both', 0.35, 60); this.msg('¡PALO!', '#75aadb'); this.vel.set(-Math.sign(this.target.x) * rand(1, 3), rand(0.5, 2), -rand(5, 8)); }
+        else if (res === 'bar') { this.msg('¡TRAVESAÑO!', '#75aadb'); this.vel.set(rand(-1, 1), rand(1, 3), -rand(5, 8)); }
+        else this.msg('¡AFUERA!', '#75aadb');
+      }
+      this.state = 'after';
+      this.updateScore();
+      this.schedule(2.0, () => this.afterBrazil());
+    },
+
+    afterBrazil() {
+      if (this.practice) {
+        if (--this.practiceLeft <= 0) return this.endPractice();
+        return this.startArgKick();
+      }
+      if (this.checkEnd()) return;
+      this.startArgKick();
+    },
+
+    // v14: empieza quien eligio el jugador (atajando = patea primero Brasil)
+    startFirst() {
+      if (this.opts.first === 'kick') this.startArgKick();
+      else this.nextBrazilKick();
+    },
+
+    endPractice() {
+      this.practice = false;
+      this.msg('¡Ahora va en serio!\nEmpieza la tanda', '#3fd16a');
+      this.whistle(true);
+      this.schedule(2.2, () => this.startFirst());
+    },
+
+    // v12: anota un resultado (en la practica no cuenta)
+    record(team, ok) { if (!this.practice) this[team].push(ok); },
+
+    keeperTip() {
+      if (!this.inVR) return 'Mouse ← →: moverte de palo a palo   ·   Mouse ↑ ↓: subir o bajar los guantes';
+      return this.stance === 'sit'
+        ? 'Estirá los brazos hacia donde va la pelota: los guantes llegan a los palos'
+        : 'Da un paso al costado para moverte y poné las manos donde va la pelota';
+    },
+
+    /* =========================================================
+       TURNO DE ARGENTINA - el jugador patea
+       1) barra de potencia  2) carrera  3) 3 s para apuntar  4) remate
+       ========================================================= */
+    startArgKick() {
+      this.state = 'kIntro';
+      const n = this.arg.length + 1;
+      this.msg(this.practice ? 'Práctica · Pateás vos\nEste penal no cuenta'
+             : n > CONFIG.ROUNDS ? 'Muerte súbita · Pateás vos' : `Penal ${n} · Pateás vos`, '#75aadb');
+      this.schedule(1.1, () => this.fadeSwap(() => {
+        this.enterKickerView();
+        this.resetBall();
+        this.state = 'kPower'; this.powerT = 0; this.power = 0; this.timedOut = false; this.warned = false;
+        this.showPower(true);
+        this.drawPower(0);
+        const tl = this.D().powerTime;
+        this.msg(this.inVR ? `Elegí la potencia\nApretá el gatillo para frenar la barra (tenés ${tl} segundos)`
+                           : `Elegí la potencia\nApretá espacio o click para frenar la barra (tenés ${tl} segundos)`, '#ffffff');
+        this.whistle();
+      }));
+    },
+
+    // donde arranca el pateador: con carrera, atras; sin carrera, ya detras de la pelota (no hay desplazamiento)
+    runStartZ() { return this.opts.comfort === 'comfort' ? CONFIG.RUN_END : CONFIG.RUN_START; },
+
+    enterKickerView() {
+      this.kickView = true;
+      this.kicker.object3D.visible = false;
+      this.keeper.object3D.visible = false;
+      this.vrL.object3D.visible = false; this.vrR.object3D.visible = false;
+      this.kX = 0; this.placeBrKeeper();
+      this.brKeeper.object3D.visible = true;
+      const yaw = this.baseYaw + Math.PI;            // darse vuelta: ahora se mira al arco desde el punto penal
+      if (this.inVR) {
+        this.placeHead(0, this.runStartZ(), yaw);
+      } else {
+        const r = this.rig.object3D;
+        r.rotation.set(0, Math.PI, 0);
+        r.position.set(0, 0, this.runStartZ());
+        this.cam.object3D.position.set(0, 1.65, 0);
+        this.basePitch = THREE.MathUtils.degToRad(-3);
+        this.look.yaw = 0; this.look.pitch = 0;
+        document.body.style.cursor = 'crosshair';
+      }
+      this.kickYaw = this.inVR ? yaw : Math.PI;
+    },
+
+    exitKickerView() {
+      this.kickView = false;
+      this.showPower(false);
+      this.crosshair.object3D.visible = false;
+      this.laserL.visible = this.laserR.visible = false;
+      this.brKeeper.object3D.visible = false;
+      this.kicker.object3D.visible = true;
+      this.keeper.object3D.visible = true;
+      this.resetBall();
+      this.applyView();
+    },
+
+    // frena la barra y arranca la carrera: mientras corre, apunta (no hay reloj en pantalla)
+    lockPower() {
+      this.state = 'kRun'; this.runT = 0;
+      this.pulse(this.aimSide(), 0.3, 40);
+      this.tone(880, 0.12, 'square', 0.06);
+      this.aim.set(0, 1, 0);
+      this.crosshair.object3D.visible = true;
+      this.laserL.visible = this.laserR.visible = false;
+      if (this.inVR) this.laserOf(this.aimHand()).visible = true;
+      const pot = this.timedOut ? '¡Se acabó el tiempo! Sale con la mínima potencia' : `Potencia ${Math.round(this.power * 100)}%`;
+      const mano = this.opts.hand === 'left' ? 'la mano izquierda' : 'la mano derecha';
+      const con = this.inVR ? mano : 'el mouse';
+      this.msg(this.opts.comfort === 'comfort'
+        ? `${pot} · ¡Apuntá!\nApuntá con ${con}`
+        : `${pot} · ¡A la carrera!\nApuntá con ${con} antes de llegar a la pelota`, this.timedOut ? '#ff8a80' : (this.powerCol || '#fff'));
+      if (this.inVR) this.showPower(false);             // v15: en el casco no tapa el arco mientras apuntas
+      else this.schedule(0.5, () => { if (this.state === 'kRun') this.showPower(false); });
+    },
+
+    updateAim() {
+      let hit = null;
+      if (this.inVR) {
+        this.aimHand().object3D.getWorldPosition(this.rayO);
+        this.aimHand().object3D.getWorldQuaternion(this.hq2);
+        this.rayD.set(0, 0, -1).applyQuaternion(this.hq2);
+        this.ray.set(this.rayO, this.rayD);
+        hit = this.ray.intersectPlane(this.goalPlane, this.tmp3);
+      } else {
+        this.ndc.set(this.mouse.x, this.mouse.y);
+        this.raycaster.setFromCamera(this.ndc, this.el.camera);
+        hit = this.raycaster.ray.intersectPlane(this.goalPlane, this.tmp3);
+      }
+      if (hit) {
+        this.aim.set(clamp(this.tmp3.x, -CONFIG.POST_X - 1.5, CONFIG.POST_X + 1.5),
+                     clamp(this.tmp3.y, CONFIG.BALL_R, CONFIG.BAR_Y + 1.2), 0);
+      }
+      this.crosshair.object3D.position.set(this.aim.x, this.aim.y, -0.08);
+      if (this.inVR) {
+        const end = hit ? this.aim : this.tmp2.copy(this.rayO).addScaledVector(this.rayD, 15);
+        this.setLaser(this.laserOf(this.aimHand()), this.rayO, end);
+      }
+    },
+
+    shoot() {
+      if (this.state !== 'kRun') return;
+      this.crosshair.object3D.visible = false;
+      this.laserL.visible = this.laserR.visible = false;
+      this.showPower(false);
+      const p = this.power;
+      this.from.copy(this.ball.object3D.position);
+      this.shotFrom(p, this.aim.x, this.aim.y);
+      const fx = this.target.x;
+      this.pulse(this.aimSide(), 0.8, 70);           // el golpe a la pelota (en la mano con la que apuntaste)
+      this.dur = lerp(CONFIG.SHOT_DUR_SOFT, CONFIG.SHOT_DUR_HARD, p) * (this.timedOut ? 1.35 : 1);
+      this.arcH = this.timedOut ? 0.45 : lerp(0.35, 0.05, p);
+      this.flightT = 0;
+
+      const side = Math.sign(fx) || 1;
+      const D = this.D().keeperDiveX;
+      if (Math.random() < this.D().keeperReads) this.kGuess = side * Math.min(Math.abs(fx), D);
+      else { const r = Math.random(); this.kGuess = r < 0.4 ? -D : r < 0.8 ? D : 0; }
+      if (this.timedOut) this.kGuess = clamp(fx, -this.D().keeperDiveX, this.D().keeperDiveX);   // tiro sin fuerza: el arquero va directo
+      this.kDir = Math.sign(this.kGuess);
+      this.kX = 0;
+
+      this.state = 'kFlight';
+      this.msg('', '#fff');
+      this.thump();
+    },
+
+    placeBrKeeper() {
+      const o = this.brKeeper.object3D;
+      o.position.set(this.kX, 0, 0.05);
+      const lean = clamp(this.kX / this.D().keeperDiveX, -1, 1);
+      this.brBody.object3D.rotation.z = -lean * 1.1;
+    },
+
+    resolveArgShot() {
+      const fx = this.target.x, fy = this.target.y;
+      const reach = (fy > CONFIG.HIGH_Y ? this.D().keeperReachHigh : this.D().keeperReach) + (this.timedOut ? CONFIG.TIMEOUT_REACH : 0);
+      let res = this.classify(fx, fy);
+      if (res === 'in') res = Math.abs(fx - this.kX) < reach ? 'save' : 'goal';
+
+      this.vel.subVectors(this.target, this.from).divideScalar(this.dur);
+      if (res === 'goal') {
+        this.goalScored = true; this.record('arg', true);
+        this.msg('¡GOOOL DE ARGENTINA!', '#75aadb'); this.crowdJump.ARG = 3; this.celebrate('ARG'); this.groan('BRA');
+      } else {
+        this.record('arg', false);
+        this.crowdJump.BRA = 2; this.groan('ARG');
+        if (res === 'save') this.celebrate('BRA');
+        if (res === 'post' || res === 'bar') this.clang();
+        if (res === 'save') { this.msg('La atajó el arquero de Brasil', '#ffdf00'); this.vel.set(rand(-3, 3), rand(2, 4), -rand(4, 7)); }
+        else if (res === 'post') { this.msg('¡Palo!', '#ffffff'); this.vel.set(-Math.sign(fx) * rand(1, 3), rand(0.5, 2), -rand(5, 8)); }
+        else if (res === 'bar') { this.msg('¡Travesaño!', '#ffffff'); this.vel.set(rand(-1, 1), rand(1, 3), -rand(5, 8)); }
+        else this.msg('Afuera...', '#ffdf00');
+      }
+      this.state = 'kAfter';
+      this.updateScore();
+      this.schedule(2.4, () => this.fadeSwap(() => {
+        this.exitKickerView();
+        if (this.practice) {
+          if (--this.practiceLeft <= 0) this.endPractice();          // termino la practica: ahora va en serio
+          else this.schedule(0.4, () => this.nextBrazilKick());
+        } else if (!this.checkEnd()) this.schedule(0.4, () => this.nextBrazilKick());
+      }));
+    },
+
+    checkEnd() {
+      const R = CONFIG.ROUNDS;
+      const ga = this.arg.filter(Boolean).length, gb = this.bra.filter(Boolean).length;
+      const na = this.arg.length, nb = this.bra.length;
+      let winner = null;
+      if (na <= R && nb <= R) {
+        if (ga > gb + (R - nb)) winner = 'ARG';
+        else if (gb > ga + (R - na)) winner = 'BRA';
+      }
+      if (!winner && na === nb && na >= R && ga !== gb) winner = ga > gb ? 'ARG' : 'BRA';
+      if (!winner) return false;
+
+      this.state = 'ended';
+      const txt = winner === 'ARG' ? '¡ARGENTINA CAMPEÓN!' : 'Ganó Brasil...';
+      this.msg(`${txt}  ${ga} - ${gb}` + (this.inVR ? '\nApuntá a REVANCHA y apretá el gatillo' : ''), winner === 'ARG' ? '#75aadb' : '#ffdf00');
+      this.menuPage = 'main'; this.drawRules(`${txt}  Argentina ${ga} - ${gb} Brasil`);
+      this.whistle(true);
+      if (winner === 'ARG') { this.crowdJump.ARG = 6; this.celebrate('ARG', true); this.launchFireworks(); this.pulse('both', 0.6, 300); }
+      else { this.crowdJump.BRA = 6; this.celebrate('BRA', true); this.sadTrombone(); }
+      this.resultEl.textContent = `${txt}  Argentina ${ga} - ${gb} Brasil`;
+      this.startBtn.textContent = 'Jugar de nuevo';
+      if (!this.inVR) this.schedule(1.5, () => { if (this.state === 'ended') this.overlay.style.display = 'flex'; });
+      return true;
+    },
+
+    /* ---------- UI ---------- */
+    msg(text, color, restoring) {
+      if (!restoring) this.lastMsg = [text, color || '#ffffff'];
+      if (this.holding && this.holdT >= CONFIG.TAP_MAX && this.state !== 'idle' && this.state !== 'ended') return;   // no tapar "terminando"
+      if (this.paused) return;
+      this.drawTop(text, color || '#ffffff');
+    },
+
+    updateScore() {
+      this.drawScore();                 // el resultado se ve solo en el marcador de abajo a la derecha
+    },
+
+    /* ---------- Loop principal ---------- */
+    // v15: contador de cuadros por segundo (promedio cada medio segundo)
+    updateFps() {
+      const f = this.fps; f.n++;
+      const now = performance.now(), el = now - f.t0;
+      if (el < 500) return;
+      f.val = Math.round(f.n * 1000 / el); f.n = 0; f.t0 = now;
+      if (!CONFIG.SHOW_FPS) return;
+      const col = f.val >= 72 ? '#3fd16a' : f.val >= 60 ? '#ffdf00' : '#ff5a4f';
+      if (this.dom.fps) { this.dom.fps.textContent = `${f.val} FPS`; this.dom.fps.style.color = col; this.dom.fps.style.display = 'block'; }
+      const P = this.fpsPanel; if (!P) return;
+      this.panelBg(P, null);
+      P.g.textAlign = 'center'; P.g.textBaseline = 'middle'; P.g.font = 'bold 52px system-ui, Arial, sans-serif';
+      P.g.fillStyle = col; P.g.fillText(`${f.val} FPS`, P.c.width / 2, P.c.height / 2 + 2);
+      P.tex.needsUpdate = true;
+    },
+
+    tick(time, dtMs) {
+      if (!this.ball) return;
+      this.updateFps();
+      const dt = Math.min((dtMs || 16) / 1000, 0.05);
+      if (this.paused) {                              // v12: en pausa el juego se congela
+        this.updateLook(); this.updateHud(dt); this.updateHold(dt); this.updateFade(dt);
+        this.updateListener(); this.updateUiButtons();
+        return;
+      }
+
+      for (let i = this.timers.length - 1; i >= 0; i--) {
+        const tm = this.timers[i];
+        tm.t -= dt;
+        if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); }
+      }
+
+      this.updateLook();
+      this.updateKeeper(dt);
+      this.updateSeatedReach();
+
+      const bp = this.ball.object3D.position;
+
+      if (this.state === 'runup') {
+        this.runT += dt;
+        const p = Math.min(this.runT / this.D().braRun, 1);
+        this.kicker.object3D.position.set(-1.0 + 0.65 * p, Math.abs(Math.sin(p * 12)) * 0.08, CONFIG.SPOT_Z - 2 + 1.65 * p);
+        if (p >= 1) this.kick();
+      }
+      else if (this.state === 'flight') {
+        this.flightT += dt;
+        const t = this.flightT / this.dur;
+        this.prev.copy(bp);
+        bp.lerpVectors(this.from, this.target, t);
+        if (t < 1) bp.y += this.arcH * 4 * t * (1 - t);
+        this.ball.object3D.rotation.x -= dt * 18;
+        const hit = this.checkSave();
+        if (hit) this.onSave(hit);
+        else if (t >= 1) this.onCross();
+      }
+      else if (this.state === 'kPower') {
+        this.powerT += dt;
+        const left = this.D().powerTime - this.powerT;
+        if (left <= 0) {                                // v13: se acabo el tiempo -> minima potencia
+          this.power = 0; this.timedOut = true;
+          this.drawPower(0, false);
+          this.lockPower();
+        } else {
+          this.power = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.D().powerHz * this.powerT);
+          const warn = left <= CONFIG.POWER_WARN;
+          if (warn && !this.warned) { this.warned = true; this.tone(1300, 0.09, 'square', 0.06); this.tone(1300, 0.09, 'square', 0.06, null, null, 0.5); }
+          this.drawPower(this.power, warn && Math.floor(this.powerT * 8) % 2 === 0);   // titila el borde
+        }
+      }
+      else if (this.state === 'kRun') {
+        this.runT += dt;
+        const p = Math.min(this.runT / this.D().runTime, 1);
+        const e = p;                                    // v9: velocidad constante (no marea)
+        const z = lerp(this.runStartZ(), CONFIG.RUN_END, e);
+        if (this.opts.comfort === 'comfort') { /* sin desplazamiento */ }
+        else if (this.inVR) this.placeHead(0, z, this.kickYaw);
+        else {
+          this.rig.object3D.position.z = z;
+          this.cam.object3D.position.y = 1.65 + Math.abs(Math.sin(p * 10)) * 0.04;
+        }
+        this.updateAim();
+        if (p >= 1) this.shoot();                       // llego a la pelota: patea donde estaba apuntando
+      }
+      else if (this.state === 'kFlight') {
+        this.flightT += dt;
+        const t = Math.min(this.flightT / this.dur, 1);
+        bp.lerpVectors(this.from, this.target, t);
+        bp.y += this.arcH * 4 * t * (1 - t);
+        this.ball.object3D.rotation.x += dt * 18;
+        const ft = this.flightT;
+        if (ft > CONFIG.KEEPER_START) {
+          let goal, sp;
+          if (ft < CONFIG.KEEPER_REACT) { goal = this.kGuess; sp = CONFIG.KEEPER_DIVE_SPEED; }
+          else {
+            goal = this.target.x;
+            const mv = Math.sign(goal - this.kX);
+            sp = (this.kDir === 0 || mv === this.kDir) ? this.D().keeperCorrect : CONFIG.KEEPER_REVERSE_SPEED;
+          }
+          this.kX = clamp(this.kX + clamp(goal - this.kX, -sp * dt, sp * dt), -3.4, 3.4);
+          this.placeBrKeeper();
+        }
+        if (t >= 1) this.resolveArgShot();
+      }
+
+      if (this.state === 'after' || this.state === 'kAfter' || this.state === 'ended') {
+        if (this.vel.lengthSq() > 0.0001) {
+          this.vel.y -= 9.8 * dt;
+          bp.addScaledVector(this.vel, dt);
+          if (bp.y < CONFIG.BALL_R) { bp.y = CONFIG.BALL_R; this.vel.y *= -0.45; this.vel.x *= 0.8; this.vel.z *= 0.8; }
+          if (this.goalScored && bp.z > 1.35) { bp.z = 1.35; this.vel.z *= -0.15; this.vel.x *= 0.3; }
+          if (this.goalScored && bp.z < 0.3) { bp.z = 0.3; this.vel.z = 0; }
+          this.ball.object3D.rotation.x -= dt * 6;
+        }
+      }
+
+      const s = this.shadow.object3D;
+      s.position.set(bp.x, 0.02, bp.z);
+      const k = clamp(1 - bp.y / 4, 0.3, 1);
+      s.scale.set(k, k, k);
+
+      this.updateCrowd(time, dt);
+      this.updateHud(dt);
+      this.updateMenuRays();
+      this.updateHold(dt);
+      this.updateFade(dt);
+      this.updateUiButtons();
+      this.updateListener();
+      this.updateDrums(dt);
+      this.updateFireworks(dt);
+      if (this.tipT > 0) { this.tipT -= dt; if (this.tipT <= 0) this.hideTip(); }
+    },
+
+    updateKeeper(dt) {
+      if (this.kickView) return;
+      if (this.inVR) {
+        if (!this.centered) return;
+        let sx = Math.abs(this.stick.left) > Math.abs(this.stick.right) ? this.stick.left : this.stick.right;
+        if (Math.abs(sx) < 0.2) sx = 0;
+        this.stickOffset += sx * CONFIG.MOVE_SPEED * dt;
+
+        const r = this.rig.object3D;
+        this.headInRig(this.headLocal);
+        this.off.copy(this.headLocal).applyAxisAngle(this.yAxis, r.rotation.y);
+        const realLat = this.off.x - this.centerLat;
+        let want = realLat * CONFIG.VR_GAIN + this.stickOffset;
+        const lim = 3.6;
+        if (want > lim || want < -lim) {
+          want = clamp(want, -lim, lim);
+          this.stickOffset = want - realLat * CONFIG.VR_GAIN;
+        }
+        r.position.x = want - this.off.x;
+        r.position.z = CONFIG.KEEPER_Z - this.centerOffZ;
+        return;
+      }
+
+      // ---- PC (v10): el mouse maneja todo ----
+      // izquierda/derecha = arquero de palo a palo; arriba/abajo = altura de los guantes. A/D suman una ayudita.
+      const dir = ((this.keys.KeyD || this.keys.ArrowRight) ? 1 : 0) - ((this.keys.KeyA || this.keys.ArrowLeft) ? 1 : 0);
+      this.kbOffset = clamp((this.kbOffset || 0) + dir * CONFIG.MOVE_SPEED * dt, -1.5, 1.5);
+      const want = clamp(this.mouse.x * CONFIG.PC_RANGE * 1.05 + this.kbOffset, -CONFIG.PC_RANGE, CONFIG.PC_RANGE);
+      // si el mouse esta del lado contrario a la ayuda del teclado, la ayuda se va reabsorbiendo
+      this.kbOffset = want - clamp(this.mouse.x * CONFIG.PC_RANGE * 1.05, -CONFIG.PC_RANGE, CONFIG.PC_RANGE);
+      this.keeperX = want;
+      this.keeper.object3D.position.x = this.keeperX;
+      if (this.view === 'fp') this.rig.object3D.position.x = this.keeperX;
+
+      const gy = clamp(1.25 + this.mouse.y * 1.3, 0.15, 2.5);
+      const gz = this.view === 'fp' ? -CONFIG.FP_GLOVE_DIST : -0.2;
+      this.gloveTarget.set(0, gy, 0);                 // sin retraso
+      this.deskL.object3D.position.set(-CONFIG.GLOVE_GAP, gy, gz);
+      this.deskR.object3D.position.set(CONFIG.GLOVE_GAP, gy, gz);
+      // el cuerpo se inclina segun hacia donde va
+      this.lastKX = this.lastKX === undefined ? this.keeperX : this.lastKX;
+      const v = (this.keeperX - this.lastKX) / Math.max(dt, 0.001); this.lastKX = this.keeperX;
+      this.body.object3D.rotation.z = clamp(-v * 0.05, -0.6, 0.6);
+    },
+
+    /* =========================================================
+       v12: SONIDO (todo generado por codigo, sin archivos)
+       - Murmullo de hinchada que sale de cada tribuna (sonido espacial: si girás la cabeza, cambia).
+       - Bombos: la hinchada argentina con bombo, la brasileña con ritmo de samba.
+       - Festejos de cada hinchada, lamento, silbato, palo, fuegos artificiales y "perdiste".
+       ========================================================= */
+    initAudio() {
+      if (!this.ac) {
+        try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+        const ac = this.ac;
+        this.master = ac.createGain(); this.master.gain.value = 0.9; this.master.connect(ac.destination);
+        // ruido base reutilizable (3 s)
+        const len = Math.floor(ac.sampleRate * 3);
+        this.noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = this.noiseBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;                       // ruido "rosado": mas grave, suena mas a gente
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965916; b2 = 0.57 * b2 + w * 1.0526913;
+          d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+        }
+        // tribunas como fuentes de sonido
+        const L = CONFIG.FIELD_L, X = CONFIG.STAND_SIDE_X + 10;
+        this.stands = {
+          ARG: [this.makePanner(X, 8, -L / 2), this.makePanner(0, 8, CONFIG.STAND_NEAR_Z + 10)],
+          BRA: [this.makePanner(-X, 8, -L / 2), this.makePanner(0, 8, CONFIG.STAND_FAR_Z - 10)]
+        };
+        // murmullo continuo en cada tribuna
+        for (const side of ['ARG', 'BRA']) for (const p of this.stands[side]) {
+          const src = ac.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+          src.playbackRate.value = rand(0.9, 1.1);
+          const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.6;
+          const g = ac.createGain(); g.gain.value = 0.16;          // v13: murmullo un poco mas fuerte
+          // la hinchada "respira": sube y baja despacio
+          const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = rand(0.12, 0.25); lg.gain.value = 0.05;
+          lfo.connect(lg).connect(g.gain); lfo.start();
+          src.connect(f).connect(g).connect(p); src.start();
+        }
+        this.drumT = { ARG: 0, BRA: 0 }; this.drumStep = { ARG: 0, BRA: 0 };
+        this.listenerFwd = new THREE.Vector3(); this.listenerUp = new THREE.Vector3();
+      }
+      if (this.ac.state === 'suspended') this.ac.resume();
+    },
+
+    makePanner(x, y, z) {
+      const p = this.ac.createPanner();
+      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 25; p.rolloffFactor = 0.7;
+      if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+      p.connect(this.master);
+      return p;
+    },
+
+    // el "oido" sigue a la camara (o a la cabeza en el casco)
+    updateListener() {
+      if (!this.ac) return;
+      const L = this.ac.listener, cam = this.el.camera;
+      cam.getWorldPosition(this.tmp);
+      cam.getWorldQuaternion(this.hq);
+      this.listenerFwd.set(0, 0, -1).applyQuaternion(this.hq);
+      this.listenerUp.set(0, 1, 0).applyQuaternion(this.hq);
+      if (L.positionX) {
+        const t = this.ac.currentTime;
+        L.positionX.setTargetAtTime(this.tmp.x, t, 0.02); L.positionY.setTargetAtTime(this.tmp.y, t, 0.02); L.positionZ.setTargetAtTime(this.tmp.z, t, 0.02);
+        L.forwardX.setTargetAtTime(this.listenerFwd.x, t, 0.02); L.forwardY.setTargetAtTime(this.listenerFwd.y, t, 0.02); L.forwardZ.setTargetAtTime(this.listenerFwd.z, t, 0.02);
+        L.upX.setTargetAtTime(this.listenerUp.x, t, 0.02); L.upY.setTargetAtTime(this.listenerUp.y, t, 0.02); L.upZ.setTargetAtTime(this.listenerUp.z, t, 0.02);
+      } else if (L.setPosition) {
+        L.setPosition(this.tmp.x, this.tmp.y, this.tmp.z);
+        L.setOrientation(this.listenerFwd.x, this.listenerFwd.y, this.listenerFwd.z, this.listenerUp.x, this.listenerUp.y, this.listenerUp.z);
+      }
+    },
+
+    // ruido filtrado con envolvente, hacia un destino (tribuna o salida directa)
+    noiseHit(dest, { t0 = 0, dur = 1, vol = 0.3, type = 'bandpass', freq = 800, q = 0.7, freqTo = null, attack = 0.05 } = {}) {
+      if (!this.ac) return;
+      const ac = this.ac, t = ac.currentTime + t0;
+      const src = ac.createBufferSource(); src.buffer = this.noiseBuf;
+      const f = ac.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+      if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, t + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f).connect(g).connect(dest || this.master);
+      src.start(t, Math.random() * 1.5, dur + 0.1);
+    },
+
+    tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null, dest = null, t0 = 0) {
+      if (!this.ac) return;
+      const t = this.ac.currentTime + t0, o = this.ac.createOscillator(), g = this.ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(dest || this.master); o.start(t); o.stop(t + dur + 0.05);
+    },
+
+    // silbato de arbitro (con el "trino" de la bolita)
+    whistle(long = false) {
+      if (!this.ac) return;
+      const blow = (t0, dur) => {
+        const ac = this.ac, t = ac.currentTime + t0;
+        const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+        o.type = 'sine'; o.frequency.value = 3150;
+        lfo.frequency.value = 28; lg.gain.value = 140; lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.02);
+        g.gain.setValueAtTime(0.09, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(this.master); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+      };
+      blow(0, 0.18); blow(0.26, long ? 0.9 : 0.45);
+    },
+
+    thump() { this.tone(150, 0.16, 'sine', 0.6, 45); this.noiseHit(null, { dur: 0.08, vol: 0.25, type: 'lowpass', freq: 900, attack: 0.003 }); },
+
+    // pelota contra el palo: sonido metalico
+    clang() { for (const [f, v] of [[523, 0.18], [1340, 0.1], [2160, 0.06]]) this.tone(f, 0.7, 'sine', v); },
+
+    // festejo de una hinchada: rugido largo desde sus tribunas (v13: sin aplausos, el rugido dura mas)
+    celebrate(side, big = false) {
+      if (!this.ac || !this.stands) return;
+      for (const p of this.stands[side]) {
+        this.noiseHit(p, { dur: big ? 6 : 4, vol: big ? 3.2 : 2.4, freq: 900, q: 0.5, attack: 0.15 });
+        this.noiseHit(p, { dur: big ? 5.5 : 3.6, vol: 0.9, type: 'highpass', freq: 2500, attack: 0.25 });
+      }
+    },
+
+    // lamento ("uhhh") de una hinchada
+    groan(side) {
+      if (!this.ac || !this.stands) return;
+      for (const p of this.stands[side]) this.noiseHit(p, { dur: 1.6, vol: 1.8, type: 'lowpass', freq: 650, freqTo: 260, q: 1.2, attack: 0.12 });
+    },
+
+    // bombos: Argentina con bombo, Brasil con samba (suave, de fondo)
+    updateDrums(dt) {
+      if (!this.ac || !this.stands || this.paused) return;
+      const beat = { ARG: 0.5, BRA: 0.25 };               // segundos por golpe
+      const pat = { ARG: [1, 0, 1, 1, 1, 0, 1, 0], BRA: [0.4, 0.3, 1, 0.3, 0.4, 0.3, 1, 0.5] };
+      for (const side of ['ARG', 'BRA']) {
+        this.drumT[side] += dt;
+        if (this.drumT[side] < beat[side]) continue;
+        this.drumT[side] -= beat[side];
+        const step = this.drumStep[side]++ % 8, v = pat[side][step];
+        if (!v) continue;
+        const p = this.stands[side][0];
+        if (side === 'ARG') this.tone(68, 0.35, 'sine', 0.34 * v, 50, p);   // v13: bombos mas fuertes
+        else if (v >= 1) this.tone(80, 0.3, 'sine', 0.31, 55, p);
+        else this.noiseHit(p, { dur: 0.06, vol: 0.22 * v, type: 'highpass', freq: 3000, attack: 0.002 });
+      }
+    },
+
+    // perdiste: "uah uah uah uaaah"
+    sadTrombone() {
+      if (!this.ac) return;
+      const notes = [[293.7, 0, 0.45], [277.2, 0.5, 0.45], [261.6, 1.0, 0.45], [246.9, 1.5, 1.4]];
+      for (const [f, t0, d] of notes) {
+        const ac = this.ac, t = ac.currentTime + t0;
+        const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
+        if (d > 1) { const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 6; lg.gain.value = 6; lfo.connect(lg).connect(o.frequency); lfo.start(t + 0.2); lfo.stop(t + d); }
+        lp.type = 'lowpass'; lp.frequency.value = 1100;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.05);
+        g.gain.setValueAtTime(0.16, t + d - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(lp).connect(g).connect(this.master); o.start(t); o.stop(t + d + 0.05);
+      }
+    },
+
+    /* ---------- fuegos artificiales (sonido + luces en el cielo) ---------- */
+    launchFireworks() {
+      const n = 9;
+      for (let i = 0; i < n; i++) {
+        const delay = 0.2 + i * 0.45 + rand(0, 0.25);
+        const pos = new THREE.Vector3(rand(-45, 45), rand(38, 60), rand(-110, 10));
+        this.schedule(delay, () => this.firework(pos));
+        if (this.ac) {
+          const p = this.makePanner(pos.x, 5, pos.z);
+          this.tone(500, 0.7, 'sine', 0.05, 1900, p, delay - 0.7 > 0 ? delay - 0.7 : 0);      // silbido de subida
+          this.noiseHit(p, { t0: delay, dur: 1.2, vol: 1.2, type: 'lowpass', freq: 1400, attack: 0.005 });   // estallido
+          for (let k = 0; k < 14; k++) this.noiseHit(p, { t0: delay + rand(0.1, 0.9), dur: 0.03, vol: 0.3, type: 'highpass', freq: 3500, attack: 0.001 });
+        }
+      }
+    },
+
+    firework(origin) {
+      const N = 140, pos = new Float32Array(N * 3), vel = [];
+      for (let i = 0; i < N; i++) {
+        pos[i * 3] = origin.x; pos[i * 3 + 1] = origin.y; pos[i * 3 + 2] = origin.z;
+        const th = Math.random() * Math.PI * 2, ph = Math.acos(rand(-1, 1)), sp = rand(9, 15);
+        vel.push(sp * Math.sin(ph) * Math.cos(th), sp * Math.cos(ph), sp * Math.sin(ph) * Math.sin(th));
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const color = pick(['#75aadb', '#ffffff', '#9cc6ec']);   // v14: solo celeste y blanco
+      const m = new THREE.PointsMaterial({ color, size: 1.1, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+      const pts = new THREE.Points(g, m); pts.frustumCulled = false;
+      this.el.object3D.add(pts);
+      this.fireworks = this.fireworks || [];
+      this.fireworks.push({ pts, vel, t: 0, life: 1.8 });
+    },
+
+    updateFireworks(dt) {
+      if (!this.fireworks || !this.fireworks.length) return;
+      for (let j = this.fireworks.length - 1; j >= 0; j--) {
+        const f = this.fireworks[j]; f.t += dt;
+        const a = f.pts.geometry.attributes.position, v = f.vel;
+        for (let i = 0; i < a.count; i++) {
+          v[i * 3 + 1] -= 6 * dt;                                    // gravedad suave
+          a.array[i * 3] += v[i * 3] * dt; a.array[i * 3 + 1] += v[i * 3 + 1] * dt; a.array[i * 3 + 2] += v[i * 3 + 2] * dt;
+          v[i * 3] *= 0.985; v[i * 3 + 2] *= 0.985;
+        }
+        a.needsUpdate = true;
+        f.pts.material.opacity = Math.max(0, 1 - f.t / f.life);
+        if (f.t >= f.life) { this.el.object3D.remove(f.pts); f.pts.geometry.dispose(); f.pts.material.dispose(); this.fireworks.splice(j, 1); }
+      }
+    }
+  });
+  </script>
+</head>
+
+<body>
+  <div id="hud">
+    <div id="topStack">
+      <div id="sb" class="panel">
+        <div id="sbTop"><span class="t tA">ARG</span><span id="sbScore">0 - 0</span><span class="t tB">BRA</span></div>
+        <div id="sbMarks"><span id="mA"></span><span id="mB"></span></div>
+      </div>
+      <div id="hmsg" class="panel"><div id="hmsgL1"></div><div id="hmsgL2"></div></div>
+    </div>
+    <div id="ctrlBtns"><button id="pauseBtn">❚❚ Pausa (P)</button><button id="endBtn">■ Terminar (Esc)</button></div>
+    <div id="htip" class="panel"></div>
+    <div id="hfps" class="panel"></div>
+    <div id="hpow" class="panel">
+      <div class="row"><span>POTENCIA</span><span><span style="color:#9cc6ec">suave</span> &nbsp;·&nbsp; <span style="color:#ff8a80">fuerte</span></span></div>
+      <div id="hpowBar"><div id="hpowFill"></div><div id="hpowRisk"></div></div>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <div id="vrCard">
+      <div class="gold-title">CORONADOS DE GLORIA</div>
+      <h1 style="margin:4px 0 6px; font-size:26px"><span class="arg">ARGENTINA</span> vs <span class="bra">BRASIL</span></h1>
+      <div>Definición por penales &mdash; atajás y pateás para Argentina</div>
+      <button id="enterBtn">Entrar a la cancha</button>
+    </div>
+    <div id="card">
+      <div class="gold-title">CORONADOS DE GLORIA</div>
+      <h1><span class="arg">ARGENTINA</span> vs <span class="bra">BRASIL</span></h1>
+      <div>Definición por penales &mdash; atajás y pateás para Argentina</div>
+      <div id="result"></div>
+      <div class="cols">
+      <div>
+      <ul>
+        <li><b>La tanda:</b> 5 penales por equipo; si siguen empatados, muerte súbita. Elegís si empezás atajando o pateando.</li>
+        <li><b>Atajar:</b> en la compu, el <b>mouse</b> mueve al arquero (izquierda/derecha) y sube o baja los guantes (arriba/abajo). Con el casco, poné las manos donde va la pelota.</li>
+        <li><b>Patear:</b> frená la <b>barra de potencia</b> (espacio, click o gatillo) y después <b>apuntá</b> con el mouse o la mano: la pelota sale hacia donde apuntás.</li>
+        <li><b>Pausa y terminar:</b> <b>P</b> / <b>Esc</b> en la compu. Con el casco, tocá <b>B o Y</b> para pausar y mantenelo para terminar; <b>A o X</b> recentra.</li>
+      </ul>
+      <details class="more"><summary>Ver más reglas</summary>
+      <ul>
+        <li><b>Tiempo de la barra:</b> 10 segundos en fácil, 6 en normal y 3 en difícil. En el último segundo titila en rojo; si no la frenás, sale con la mínima potencia (casi imposible de meter).</li>
+        <li><b>Fuerte o suave:</b> fuerte es más difícil de atajar, pero cerca del palo se te puede ir. Suave es más preciso, pero el arquero llega. En la zona roja de la barra se puede ir alto.</li>
+        <li><b>Con o sin carrera:</b> con carrera, apuntás mientras el jugador corre hacia la pelota; sin carrera, apuntás quieto detrás de la pelota.</li>
+        <li><b>Práctica:</b> si la elegís, antes de la tanda hay un penal para atajar y otro para patear que no cuentan.</li>
+        <li><b>Brasil:</b> le pega a veces suave y a veces fuerte, pero nunca a la cara del arquero.</li>
+        <li><b>Con el casco:</b> de pie te movés de costado; sentado no hace falta moverte, estirá los brazos y los guantes llegan a los palos. El control vibra cuando atajás y cuando le pegás a la pelota.</li>
+        <li><b>Mirar el estadio (compu):</b> mantené el <b>clic derecho</b> y arrastrá. <b>R</b> vuelve al frente. <b>V</b> cambia a tercera persona.</li>
+        <li><b>VR:</b> si hay un casco conectado (o abrís esta página desde el navegador del casco), aparece el botón "VR" abajo a la izquierda.</li>
+      </ul>
+      </details>
+      </div>
+      <div class="side">
+      <div id="opts2">
+        <div class="optrow"><span class="lab">Dificultad:</span>
+          <button class="opt-btn" data-opt="diff" data-val="easy">Fácil</button>
+          <button class="opt-btn" data-opt="diff" data-val="normal">Normal</button>
+          <button class="opt-btn" data-opt="diff" data-val="hard">Difícil</button></div>
+        <div class="optrow"><span class="lab">Empezar:</span>
+          <button class="opt-btn" data-opt="first" data-val="keep">Atajando</button>
+          <button class="opt-btn" data-opt="first" data-val="kick">Pateando</button></div>
+        <div class="optrow"><span class="lab">Práctica:</span>
+          <button class="opt-btn" data-opt="practice" data-val="yes">Con práctica</button>
+          <button class="opt-btn" data-opt="practice" data-val="no">Sin práctica</button></div>
+        <div class="optrow"><span class="lab">Carrera:</span>
+          <button class="opt-btn" data-opt="comfort" data-val="normal">Con carrera</button>
+          <button class="opt-btn" data-opt="comfort" data-val="comfort">Sin carrera</button></div>
+        <div class="optrow"><span class="lab">Mano (casco):</span>
+          <button class="opt-btn" data-opt="hand" data-val="right">Diestro</button>
+          <button class="opt-btn" data-opt="hand" data-val="left">Zurdo</button></div>
+        <div class="optrow"><span class="lab">Postura (casco):</span>
+          <button class="opt-btn" data-opt="stance" data-val="stand">De pie</button>
+          <button class="opt-btn" data-opt="stance" data-val="sit">Sentado</button></div>
+      </div>
+      <div style="opacity:.75; font-size:13px; margin-bottom:6px">Con el casco, estas opciones también aparecen en el cartel de inicio.</div>
+      <button id="startBtn">Jugar (ESPACIO)</button>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <a-scene penalty-game background="color: #04081a"
+           renderer="antialias: true; maxCanvasWidth: -1; maxCanvasHeight: -1; foveationLevel: 0.3">
+
+    <!-- Luces de noche: ambiente azulado + reflectores -->
+    <a-entity light="type: ambient; color: #8090b8; intensity: 0.45"></a-entity>
+    <a-entity light="type: hemisphere; color: #1a2a50; groundColor: #0b1a0b; intensity: 0.4"></a-entity>
+    <a-entity light="type: directional; color: #fff4e0; intensity: 0.95" position="30 45 25"></a-entity>
+    <a-entity light="type: directional; color: #e8f0ff; intensity: 0.6" position="-30 45 -80"></a-entity>
+
+    <!-- Arco (el nuestro, en z = 0) -->
+    <a-cylinder radius="0.06" height="2.5" position="-3.72 1.25 0" color="#fff"></a-cylinder>
+    <a-cylinder radius="0.06" height="2.5" position="3.72 1.25 0" color="#fff"></a-cylinder>
+    <a-cylinder radius="0.06" height="7.56" position="0 2.5 0" rotation="0 0 90" color="#fff"></a-cylinder>
+    <a-box width="7.32" height="2.44" depth="1.5" position="0 1.22 0.75"
+           material="color: #fff; wireframe: true; opacity: 0.35; transparent: true"></a-box>
+
+    <!-- Mira para apuntar (sobre la linea de gol) -->
+    <a-entity id="crosshair" visible="false">
+      <a-ring radius-inner="0.15" radius-outer="0.21" material="color: #ffdf00; shader: flat; side: double"></a-ring>
+      <a-circle radius="0.04" material="color: #ffdf00; shader: flat; side: double"></a-circle>
+    </a-entity>
+
+    <!-- Pelota + sombra -->
+    <a-sphere id="ball" radius="0.18" segments-width="10" segments-height="8"
+              material="color: #ffffff; flatShading: true" position="0 0.11 -11"></a-sphere>
+    <a-circle id="ballShadow" rotation="-90 0 0" radius="0.21"
+              material="color: #000; opacity: 0.35; transparent: true"></a-circle>
+
+    <!-- Pateador de Brasil (mira hacia el arco) -->
+    <a-entity id="kicker" position="-1 0 -13">
+      <a-box width="0.15" height="0.75" depth="0.17" position="-0.11 0.38 0" color="#ffffff"></a-box>
+      <a-box width="0.15" height="0.75" depth="0.17" position="0.11 0.38 0" color="#ffffff"></a-box>
+      <a-box width="0.44" height="0.25" depth="0.26" position="0 0.82 0" color="#002776"></a-box>
+      <a-box width="0.5" height="0.6" depth="0.28" position="0 1.22 0" color="#ffdf00"></a-box>
+      <a-box width="0.52" height="0.08" depth="0.3" position="0 1.48 0" color="#009c3b"></a-box>
+      <a-sphere radius="0.16" position="0 1.7 0" color="#8d5524"></a-sphere>
+    </a-entity>
+
+    <!-- Arquero de Brasil (aparece cuando pateas vos) -->
+    <a-entity id="brKeeper" position="0 0 0.05" visible="false">
+      <a-entity id="brBody">
+        <a-box width="0.16" height="0.8" depth="0.18" position="-0.12 0.4 0" color="#1a1a1a"></a-box>
+        <a-box width="0.16" height="0.8" depth="0.18" position="0.12 0.4 0" color="#1a1a1a"></a-box>
+        <a-box width="0.46" height="0.25" depth="0.26" position="0 0.82 0" color="#111"></a-box>
+        <a-box width="0.52" height="0.6" depth="0.28" position="0 1.22 0" color="#1fa34a"></a-box>
+        <a-box width="0.54" height="0.08" depth="0.3" position="0 1.48 0" color="#ffdf00"></a-box>
+        <a-box width="1.0" height="0.12" depth="0.12" position="0 1.38 0" color="#1fa34a"></a-box>
+        <a-sphere radius="0.11" position="-0.55 1.38 0" color="#ffffff"></a-sphere>
+        <a-sphere radius="0.11" position="0.55 1.38 0" color="#ffffff"></a-sphere>
+        <a-sphere radius="0.16" position="0 1.7 0" color="#6b4423"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+    <!-- Arquero argentino (avatar para modo escritorio) -->
+    <a-entity id="keeper" position="0 0 -0.3">
+      <a-entity id="avatar">
+        <a-entity id="keeperBody">
+          <a-box width="0.16" height="0.8" depth="0.18" position="-0.12 0.4 0" color="#222"></a-box>
+          <a-box width="0.16" height="0.8" depth="0.18" position="0.12 0.4 0" color="#222"></a-box>
+          <a-box width="0.46" height="0.25" depth="0.26" position="0 0.82 0" color="#111"></a-box>
+          <a-box width="0.52" height="0.6" depth="0.28" position="0 1.22 0" color="#75aadb"></a-box>
+          <a-entity position="0 1.25 0.15" text="value: 23; align: center; width: 3; color: #fff"></a-entity>
+          <a-sphere radius="0.16" position="0 1.68 0" color="#e0ac69"></a-sphere>
+        </a-entity>
+      </a-entity>
+      <a-sphere id="gloveDL" radius="0.22" position="-0.27 1.25 -0.2" material="color: #ff6a00; emissive: #4a1e00"></a-sphere>
+      <a-sphere id="gloveDR" radius="0.22" position="0.27 1.25 -0.2" material="color: #ff6a00; emissive: #4a1e00"></a-sphere>
+    </a-entity>
+
+    <!-- Rig del jugador: camara + manos VR (sin look-controls: la vista la maneja el juego) -->
+    <a-entity id="rig" position="0 0 4.2">
+      <a-entity id="cam" camera position="0 2 0"></a-entity>
+      <a-entity id="handL" hand-controls="hand: left; handModelStyle: lowPoly; color: #ff6a00">
+        <a-sphere id="gloveVL" radius="0.17" material="color: #ff6a00; emissive: #4a1e00; opacity: 0.8; transparent: true"></a-sphere>
+      </a-entity>
+      <a-entity id="handR" hand-controls="hand: right; handModelStyle: lowPoly; color: #ff6a00">
+        <a-sphere id="gloveVR" radius="0.17" material="color: #ff6a00; emissive: #4a1e00; opacity: 0.8; transparent: true"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+  </a-scene>
+</body>
+</html>
